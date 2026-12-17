@@ -154,7 +154,10 @@ async function start() {
     setMessage("Centralize o rosto para iniciar a análise.");
     padEngine = new PadEngine();
     try {
-      const contract = await padEngine.initialize(status => setText("padState", status));
+      const contract = await padEngine.initialize(status => {
+        setText("padState", status);
+        if (status.startsWith("ONNX Runtime carregado")) setText("onnxState", "Runtime carregado");
+      });
       setText("onnxState","Runtime carregado");
       setText("padError","");
       setText("padState","2 modelos carregados");
@@ -167,7 +170,8 @@ async function start() {
       padAvailable = true; padFailed = false;
     } catch (error) {
       padAvailable = false; padFailed = true;
-      setText("onnxState","Falha na inicialização");
+      const runtimeFailed = String(error?.message || error).startsWith("Falha ao carregar o próprio ONNX Runtime Web");
+      setText("onnxState", runtimeFailed ? "Falha na inicialização" : "Runtime carregado");
       setText("padError",error?.message || String(error));
       setText("padState","Modelo não inicializado");
       setText("padVerdict","Inconclusivo — não liberar");
