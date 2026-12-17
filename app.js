@@ -136,10 +136,12 @@ function updatePadUI(result) {
   const historyLines = result.temporalSamples.map(sample => {
     const time = new Date(sample.capturedAt).toLocaleTimeString("pt-BR", { hour12: false });
     const models = sample.models.map(model =>
-      model.id.replace("MiniFASNet-", "") + " " + model.logOdds.toFixed(2) +
-      " · crop " + model.crop.width + "×" + model.crop.height +
-      " · " + model.effectiveScale.toFixed(2) + "×" +
-      (model.cropLimitReason === "nenhum" ? "" : " (limite: " + model.cropLimitReason + ")")
+      model.id.replace("MiniFASNet-", "") + " E=" + model.logOdds.toFixed(2) +
+      " · logits [" + model.rawOutputs.map(value => Number(value).toFixed(2)).join(", ") + "]" +
+      " · crop (" + model.crop.x + "," + model.crop.y + ") " + model.crop.width + "×" + model.crop.height +
+      " · escala " + model.effectiveScale.toFixed(2) + "×" +
+      " · face " + (model.faceHeightRatio * 100).toFixed(1) + "%" +
+      (model.cropLimitReason === "nenhum" ? "" : " · limite: " + model.cropLimitReason)
     ).join(" | ");
     return "#" + sample.frameId + " · " + time + " · " + models;
   });
