@@ -11,6 +11,7 @@ let framesWithFace = 0, fpsFrames = 0, fpsStarted = 0;
 let challenge = null, challengeDone = false, blinkStarted = false;
 let padEngine = null, padAvailable = false, padFailed = false;
 let lastPadAt = 0, padBusy = false;
+let padAttemptNumber = 0;
 
 function setText(id, value) { const el = $(id); if (el) el.textContent = value; }
 function setMessage(value) { $("cameraMessage").textContent = value; }
@@ -64,7 +65,35 @@ function drawLandmarks(result) {
     const p=points[i]; ctx.beginPath(); ctx.arc(p.x*canvas.width,p.y*canvas.height,1.25,0,Math.PI*2);ctx.fill();
   }
 }
+function clearPadAttemptUI(message = "Aguardando novas amostras") {
+  setText("padState", padFailed ? "Indisponível" : padAvailable ? "Aguardando amostras" : "Não inicializado");
+  setText("padVerdict", message);
+  setText("padScore", "—");
+  setText("padFrames", "0/0 amostras");
+  setText("padClasses", "—");
+  setText("padEvidenceModels", "—");
+  setText("padLastFrame", "—");
+  setText("padAgreement", "—");
+  setText("padTemporal", "—");
+  setText("padSampleHistory", "—");
+  setText("padCrop", "—");
+  setText("padFrameGeometry", "—");
+  setText("padRaw", "—");
+  setText("padModelScores", "—");
+  setText("padInputStats", "—");
+  setText("padOutputShape", "—");
+  const preview = $("padPreview");
+  preview?.getContext("2d")?.clearRect(0, 0, preview.width, preview.height);
+}
+function resetPadAttempt() {
+  if (!padEngine || !padAvailable || padFailed) return;
+  padEngine.reset();
+  padAttemptNumber++;
+  clearPadAttemptUI("Tentativa " + padAttemptNumber + " reiniciada — histórico zerado");
+  setMessage("Histórico PAD zerado. Apresente agora um único cenário de teste.");
+}
 function updatePadUI(result) {
+  if (result.ignored) return;
   const labels = ["Classe 0", "Classe 1", "Classe 2"];
   const evidenceVerdict = result.evidenceTemporal.verdict;
   setText("padState", evidenceVerdict === "sinais-convergentes-experimentais" ? "Sinais convergentes (experimental)" :
@@ -74,12 +103,13 @@ function updatePadUI(result) {
     : evidenceVerdict === "divergencia-entre-modelos"
       ? "Inconclusivo — os modelos apresentam evidências divergentes"
       : "Inconclusivo — amostras insuficientes");
-  setText("padEvidenceModels", result.modelEvidence.map(item =>
+  setText("padEvidenceModels", "Último frame #" + result.frameId + " — " + result.modelEvidence.map(item =>
     item.id + ": log-odds " + item.logOdds.toFixed(3) + " · suporte relativo " + (item.relativeSupport * 100).toFixed(1) + "%"
   ).join(" | "));
+  setText("padLastFrame", "Frame #" + result.frameId + " · " + result.capturedAt + " · evidências individuais deste frame");
   setText("padAgreement", result.evidenceTemporal.agreement === null ? "—" :
     (result.evidenceTemporal.agreement * 100).toFixed(1) + "% de proximidade matemática (não é confiança)");
-  setText("padTemporal", result.evidenceTemporal.samples + " amostras · " +
+  setText("padTemporal", "JANELA (" + result.evidenceTemporal.samples + "/8; amostras com intervalo mínimo de 300 ms) · " +
     "V2 mediana " + result.evidenceTemporal.models.v2.medianLogOdds.toFixed(3) +
     " / MAD " + result.evidenceTemporal.models.v2.madLogOdds.toFixed(3) + " · " +
     "V1SE mediana " + result.evidenceTemporal.models.v1se.medianLogOdds.toFixed(3) +
@@ -90,10 +120,32 @@ function updatePadUI(result) {
   const modelInputs = result.modelInputs || [{
     id: "MiniFASNet-V2", crop: result.crop, inputStats: result.inputStats
   }];
-  setText("padCrop", modelInputs.map(item =>
-    item.id + ": " + item.crop.x + ", " + item.crop.y + " · " +
-    item.crop.width + " × " + item.crop.height + " px"
-  ).join(" | "));
+  setText("padCrop", modelInputs.map(item => {
+    const heightRatio = item.faceBox.height / item.sourceInfo.height * 100;
+    const requested = item.id === "MiniFASNet-V2" ? 2.7 : 4.0;
+    const effective = Math.min((item.sourceInfo.height - 1) / item.faceBox.height,
+      (item.sourceInfo.width - 1) / item.faceBox.width, requested);
+    const limit = effective < requested - 1e-3
+      ? "LIMITADO por " + ((item.sourceInfo.height - 1) / item.faceBox.height <= (item.sourceInfo.width - 1) / item.faceBox.width ? "altura" : "largura")
+      : "sem limite geométrico";
+    return item.id + ": " + item.crop.x + ", " + item.crop.y + " · " +
+      item.crop.width + " × " + item.crop.height + " px · expansão efetiva " +
+      effective.toFixed(3) + "× / solicitada " + requested.toFixed(1) +
+      "× · caixa " + heightRatio.toFixed(1) + "% da altura · " + limit;
+  }).join(" | "));
+  const historyLines = result.temporalSamples.map(sample => {
+    const time = new Date(sample.capturedAt).toLocaleTimeString("pt-BR", { hour12: false });
+    const models = sample.models.map(model =>
+      model.id.replace("MiniFASNet-", "") + " E=" + model.logOdds.toFixed(2) +
+      " · logits [" + model.rawOutputs.map(value => Number(value).toFixed(2)).join(", ") + "]" +
+      " · crop (" + model.crop.x + "," + model.crop.y + ") " + model.crop.width + "×" + model.crop.height +
+      " · escala " + model.effectiveScale.toFixed(2) + "×" +
+      " · face " + (model.faceHeightRatio * 100).toFixed(1) + "%" +
+      (model.cropLimitReason === "nenhum" ? "" : " · limite: " + model.cropLimitReason)
+    ).join(" | ");
+    return "#" + sample.frameId + " · " + time + " · " + models;
+  });
+  setText("padSampleHistory", historyLines.join("\n") || "Aguardando amostras");
   if (result.sourceInfo && result.faceBox) {
     const ratio = result.sourceInfo.width / result.sourceInfo.height;
     const ratioLabel = Math.abs(ratio - 0.75) < 0.015 ? "3:4 (compatível com a referência MiniVision)" : "fora de 3:4 (referência MiniVision)";
@@ -164,8 +216,7 @@ async function loop() {
       setText("padScore","—");
       setText("padFrames","0/0 amostras");
       setText("padClasses","—");
-      setText("padEvidenceModels","—"); setText("padAgreement","—"); setText("padTemporal","—");
-      setText("padCrop","—");
+      clearPadAttemptUI("Aguardando rosto — histórico reiniciado");
       setText("padFrameGeometry","—");
       setText("padRaw","—"); setText("padModelScores","—"); setText("padInputStats","—"); setText("padOutputShape","—");
       const preview = $("padPreview");
@@ -200,9 +251,8 @@ async function start() {
       setText("padState","2 modelos carregados");
       setText("padVerdict","Aguardando rosto");
       setText("padScore","—");
-      setText("padFrames","0/0 amostras");
-      setText("padClasses","—");
-      setText("padCrop","—");
+      clearPadAttemptUI("Aguardando rosto");
+      $("resetPadBtn").disabled = false;
       setText("padContract", contract.models.join(" + ") + " · logits [1,3]");
       padAvailable = true; padFailed = false;
     } catch (error) {
@@ -229,6 +279,7 @@ function stop() {
   if (stream) stream.getTracks().forEach(t=>t.stop());
   stream=null; video.srcObject=null; ctx.clearRect(0,0,canvas.width,canvas.height);
   padEngine?.dispose(); padEngine=null; padAvailable=false; padFailed=false; padBusy=false;
+  $("resetPadBtn").disabled = true;
   $("startBtn").disabled=false; $("stopBtn").disabled=true;
   setText("cameraState","Câmera desligada");
   setText("faceResult","Aguardando");setText("landmarkResult","—");setText("stabilityResult","—");setText("fpsResult","—");
@@ -236,7 +287,7 @@ function stop() {
   setText("challengeResult","Não iniciado");$("challengeProgress").style.width="0%";
   setText("onnxState","Não carregado");setText("padState","Modelo não conectado");setText("padError","");
   setText("padVerdict","Aguardando câmera");setText("padScore","—");setText("padFrames","0/0 amostras");
-  setText("padContract","—");setText("padClasses","—");setText("padEvidenceModels","—");setText("padAgreement","—");setText("padTemporal","—");setText("padCrop","—");setText("padFrameGeometry","—");
+  setText("padContract","—");clearPadAttemptUI("Aguardando câmera");
   setText("padRaw","—");setText("padModelScores","—");setText("padInputStats","—");setText("padOutputShape","—");setText("padOutputKind","—");
   const preview = $("padPreview");
   preview?.getContext("2d")?.clearRect(0, 0, preview.width, preview.height);
@@ -245,4 +296,5 @@ function stop() {
 }
 $("startBtn").addEventListener("click",start);
 $("stopBtn").addEventListener("click",stop);
+$("resetPadBtn").addEventListener("click",resetPadAttempt);
 window.addEventListener("pagehide",stop);

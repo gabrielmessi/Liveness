@@ -73,6 +73,8 @@ export class PadEngine {
     this.models = [];
     this.ort = null;
     this.history = [];
+    this.sampleSequence = 0;
+    this.historyEpoch = 0;
   }
 
   async initialize(onStatus = () => {}) {
@@ -101,6 +103,9 @@ export class PadEngine {
       throw new Error("Os dois modelos PAD ainda não foram inicializados.");
     }
 
+    const epoch = this.historyEpoch;
+    const frameId = ++this.sampleSequence;
+    const capturedAt = new Date().toISOString();
     const modelResults = [];
     for (const model of this.models) {
       const prepared = createPadTensor(video, landmarks, model.cropScale, { cropMode: model.cropMode, inputRange: model.inputRange });
@@ -113,9 +118,18 @@ export class PadEngine {
         throw new Error(model.id + " retornou uma saída inválida.");
       }
       const interpreted = interpretPadOutput(output, "logits");
+      const heightScale = (video.videoHeight - 1) / prepared.faceBox.height;
+      const widthScale = (video.videoWidth - 1) / prepared.faceBox.width;
+      const effectiveScale = Math.min(heightScale, widthScale, model.cropScale);
+      const cropLimitReason = effectiveScale < model.cropScale - 1e-3
+        ? (heightScale <= widthScale ? "altura do frame" : "largura do frame")
+        : "nenhum";
       modelResults.push({
         id: model.id,
         cropScale: model.cropScale,
+        effectiveScale,
+        cropLimitReason,
+        faceHeightRatio: prepared.faceBox.height / video.videoHeight,
         crop: prepared.crop,
         faceBox: prepared.faceBox,
         sourceInfo: prepared.sourceInfo,
@@ -127,6 +141,8 @@ export class PadEngine {
       });
     }
 
+    if (epoch !== this.historyEpoch) return { ignored: true };
+
     // A implementação de referência soma as probabilidades dos modelos.
     // A média mantém a mesma classe vencedora e facilita a leitura em percentuais.
     const probabilities = averagePadProbabilities(modelResults.map(item => item.probabilities));
@@ -135,16 +151,32 @@ export class PadEngine {
     const liveScore = probabilities[LIVE_CLASS_INDEX];
     const frameLive = predictedClass === LIVE_CLASS_INDEX;
     this.history.push({
+      frameId,
+      capturedAt,
       live: frameLive,
       score: liveScore,
       v2: modelResults.find(item => item.id === "MiniFASNet-V2").evidence.logOdds,
-      v1se: modelResults.find(item => item.id === "MiniFASNet-V1SE").evidence.logOdds
+      v1se: modelResults.find(item => item.id === "MiniFASNet-V1SE").evidence.logOdds,
+      models: modelResults.map(item => ({
+        id: item.id,
+        logOdds: item.evidence.logOdds,
+        relativeSupport: item.evidence.relativeSupport,
+        rawOutputs: item.rawOutputs,
+        crop: item.crop,
+        faceBox: item.faceBox,
+        requestedScale: item.cropScale,
+        effectiveScale: item.effectiveScale,
+        cropLimitReason: item.cropLimitReason,
+        faceHeightRatio: item.faceHeightRatio
+      }))
     });
     if (this.history.length > PAD_WINDOW_SIZE) this.history.shift();
 
     const temporal = summarizePadWindow(this.history);
     const evidenceTemporal = summarizeEvidenceWindow(this.history);
     return {
+      frameId,
+      capturedAt,
       verdict: temporal.verdict,
       liveScore: temporal.meanLiveScore,
       frameLive,
@@ -161,6 +193,13 @@ export class PadEngine {
       modelProbabilities: modelResults.map(item => ({ id: item.id, values: item.probabilities })),
       modelEvidence: modelResults.map(item => ({ id: item.id, ...item.evidence })),
       evidenceTemporal,
+      temporalSamples: this.history.map(sample => ({
+        frameId: sample.frameId,
+        capturedAt: sample.capturedAt,
+        v2: sample.v2,
+        v1se: sample.v1se,
+        models: sample.models
+      })),
       // Diagnósticos por modelo: V2 e V1SE usam BGR [0,255], conforme seus pipelines de referência.
       // Não resumir as entradas em um único indicador, pois isso oculta diferenças do pipeline.
       modelInputs: modelResults.map(item => ({
@@ -176,7 +215,10 @@ export class PadEngine {
     };
   }
 
-  reset() { this.history = []; }
+  reset() {
+    this.history = [];
+    this.historyEpoch++;
+  }
 
   dispose() {
     this.reset();
