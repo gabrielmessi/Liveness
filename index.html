@@ -53,9 +53,9 @@
           <p class="eyebrow">MOTOR PAD · MINIFASNET-V2</p>
           <div class="metric"><span>ONNX Runtime Web</span><strong id="onnxState">Não carregado</strong></div>
           <div class="metric"><span>Modelo PAD</span><strong id="padState">Não inicializado</strong></div>
-          <div class="metric"><span>Resultado temporal</span><strong id="padVerdict">Aguardando câmera</strong></div>
-          <div class="metric"><span>Score classe real (não calibrado)</span><strong id="padScore">—</strong></div>
-          <div class="metric"><span>Votos classe real (experimental)</span><strong id="padFrames">0/0 amostras</strong></div>
+          <div class="metric"><span>Classificação experimental</span><strong id="padVerdict">Aguardando câmera</strong></div>
+          <div class="metric"><span>Score da classe 1 — real (não calibrado)</span><strong id="padScore">—</strong></div>
+          <div class="metric"><span>Votos da classe 1 na janela</span><strong id="padFrames">0/0 amostras</strong></div>
           <p class="muted small">Pontuações de saída: <span id="padClasses">—</span></p>
           <p class="muted small">Recorte enviado ao modelo: <span id="padCrop">—</span></p>
           <p class="muted small">Contrato ONNX: <span id="padContract">—</span></p>
@@ -66,7 +66,7 @@
             <p class="muted small">Entrada: <span id="padInputStats">—</span></p>
             <p class="muted small">Formato da saída: <span id="padOutputShape">—</span></p>\n            <p class="muted small">Interpretação da saída: <span id="padOutputKind">—</span></p>
           </div>
-          <p class="muted small">A paridade numérica confirmou a saída do ONNX como logits equivalentes ao PyTorch e o índice 1 como classe real segundo a implementação oficial. A classificação continua experimental, sem calibração em pessoas/ataques e sem liberar registro de ponto.</p>
+          <div class="classification-note"><p class="eyebrow">COMO A CLASSIFICAÇÃO É CALCULADA</p><p class="muted small">A cada análise, o modelo gera três scores. O maior define a classe prevista. A janela reúne 8 amostras: 6 ou mais previsões da classe 1 geram “Classe 1 predominante”; 6 ou mais previsões das classes 0/2 geram “Classes 0/2 predominantes”. Nos demais casos, o resultado é inconclusivo.</p><p class="muted small">O score da classe 1 é a saída do softmax, não uma probabilidade calibrada de vivacidade. Classes 0 e 2 ainda não têm interpretação individual validada. Nenhuma classificação libera registro de ponto.</p></div>
         </article>
       </aside>
     </section>
