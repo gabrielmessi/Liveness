@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / ".parity-work"
 WORK.mkdir(exist_ok=True)
 UPSTREAM = WORK / "Silent-Face-Anti-Spoofing"
+YAKHYO = WORK / "face-anti-spoofing"
 PTH = WORK / "2.7_80x80_MiniFASNetV2.pth"
 ONNX = WORK / "minifasnet_v2.onnx"
 PTH_V1SE = WORK / "MiniFASNetV1SE.pth"
@@ -54,6 +55,11 @@ def main() -> int:
             ["git", "clone", "--depth", "1", "https://github.com/minivision-ai/Silent-Face-Anti-Spoofing.git", str(UPSTREAM)],
             check=True,
         )
+    if not YAKHYO.exists():
+        subprocess.run(
+            ["git", "clone", "--depth", "1", "https://github.com/yakhyo/face-anti-spoofing.git", str(YAKHYO)],
+            check=True,
+        )
     download(PTH_URL, PTH)
     download(ONNX_URL, ONNX)
     download(PTH_V1SE_URL, PTH_V1SE)
@@ -76,7 +82,9 @@ def main() -> int:
     if "if label == 1:" not in upstream_test_source:
         raise RuntimeError("Could not verify the upstream real-face class index.")
     sys.path.insert(0, str(UPSTREAM))
-    from src.model_lib.MiniFASNet import MiniFASNetV1SE, MiniFASNetV2
+    from src.model_lib.MiniFASNet import MiniFASNetV2
+    sys.path.insert(0, str(YAKHYO))
+    from models.fastnet import MiniFASNetV1SE as YakhyoMiniFASNetV1SE
 
     # Values taken from the ONNX artifact's provenance/model card.
     model = MiniFASNetV2(
@@ -99,13 +107,9 @@ def main() -> int:
     input_name = session.get_inputs()[0].name
     output_name = session.get_outputs()[0].name
 
-    v1se_model = MiniFASNetV1SE(
-        embedding_size=128,
-        conv6_kernel=(5, 5),
-        drop_p=0.75,
-        num_classes=3,
-        img_channel=3,
-    )
+    # The V1SE release checkpoint uses yakhyo's refactored module/key layout.
+    # Compare it against the exact architecture that produced this ONNX release.
+    v1se_model = YakhyoMiniFASNetV1SE()
     v1se_state = torch.load(PTH_V1SE, map_location="cpu", weights_only=True)
     if v1se_state and all(key.startswith("module.") for key in v1se_state):
         v1se_state = {key[7:]: value for key, value in v1se_state.items()}
