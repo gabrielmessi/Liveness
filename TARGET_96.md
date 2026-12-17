@@ -42,7 +42,7 @@ A MiniFASNet-V2 atual permanece apenas como baseline de pesquisa. Há uma avalia
 
 Antes de investir em calibração, concluir:
 - Paridade numérica entre o ONNX e o checkpoint PyTorch.
-- Resolução da divergência entre a escala de entrada descrita na model card ONNX e o pré-processamento do upstream.
+- Confirmação numérica de que o artefato ONNX e o checkpoint PyTorch recebem e interpretam o mesmo tensor; a documentação de ambos já indica BGR float32 [0,1].
 - Comparação do recorte MediaPipe com um detector compatível com a referência.
 - Benchmark independente de APCER/BPCER.
 
