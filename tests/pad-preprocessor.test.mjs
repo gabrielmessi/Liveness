@@ -105,3 +105,59 @@ test("caixa facial rejeita landmarks e dimensões inválidas", () => {
   assert.throws(() => calculateLandmarkBounds([{ x: NaN, y: 0.5 }], 1280, 720));
   assert.throws(() => calculateLandmarkBounds([{ x: 0.5, y: 0.5 }], 0, 720));
 });
+
+
+function yakhyoReferenceCrop(srcW, srcH, bbox, requestedScale = 2.7) {
+  const [x, y, boxW, boxH] = bbox;
+  const scale = Math.min((srcH - 1) / boxH, (srcW - 1) / boxW, requestedScale);
+  const newW = boxW * scale, newH = boxH * scale;
+  const centerX = x + boxW / 2, centerY = y + boxH / 2;
+  const x1 = Math.max(0, Math.trunc(centerX - newW / 2));
+  const y1 = Math.max(0, Math.trunc(centerY - newH / 2));
+  const x2 = Math.min(srcW - 1, Math.trunc(centerX + newW / 2));
+  const y2 = Math.min(srcH - 1, Math.trunc(centerY + newH / 2));
+  return { x: x1, y: y1, width: x2 - x1 + 1, height: y2 - y1 + 1 };
+}
+
+test("crop V1SE reproduz Yakhyo em 500 caixas determinísticas nas escalas 2.7 e 4.0", () => {
+  const edgeCases = [
+    [1280, 720, [0, 0, 120, 160]],
+    [1280, 720, [1160, 560, 120, 150]],
+    [640, 480, [0, 160, 160, 160]],
+    [640, 480, [480, 0, 160, 160]],
+    [320, 240, [0, 0, 300, 220]],
+  ];
+  for (const scale of [2.7, 4.0]) {
+    for (const [w, h, bbox] of edgeCases) {
+      assert.deepEqual(
+        calculateYakhyoPadCrop(w, h, bbox, scale),
+        yakhyoReferenceCrop(w, h, bbox, scale)
+      );
+    }
+  }
+
+  let seed = 20261217;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 0x100000000;
+  };
+  for (let i = 0; i < 500; i++) {
+    const w = 320 + Math.floor(random() * 1600);
+    const h = 240 + Math.floor(random() * 1200);
+    const bw = 12 + random() * Math.min(300, w - 1);
+    const bh = 12 + random() * Math.min(360, h - 1);
+    const bbox = [
+      random() * Math.max(1, w - bw),
+      random() * Math.max(1, h - bh),
+      bw,
+      bh,
+    ];
+    for (const scale of [2.7, 4.0]) {
+      assert.deepEqual(
+        calculateYakhyoPadCrop(w, h, bbox, scale),
+        yakhyoReferenceCrop(w, h, bbox, scale),
+        `caso Yakhyo ${i}, escala ${scale}`
+      );
+    }
+  }
+});
