@@ -1,7 +1,7 @@
 # Relatório de paridade — MiniFASNet-V2
 
 **Data:** 17/12/2026  
-**Workflow:** GitHub Actions #9 — [execução 50092980781](https://github.com/gabrielmessi/Liveness/actions/runs/50092980781)  
+**Workflow:** GitHub Actions #13 — [execução 50093460998](https://github.com/gabrielmessi/Liveness/actions/runs/50093460998)  
 **Commit testado:** `7ae388c9081ff5b66b8267ab08a8491e9b6c0bbd)
 
 ## Resultado
