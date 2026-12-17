@@ -44,6 +44,8 @@ Esta auditoria é leitura estática de código e comparação com a implementaç
 
 - Extraída a conversão RGBA → BGR float32 NCHW [0,1] para função testável isoladamente.
 - Criado `tests/pad-preprocessor.test.mjs`: cinco testes passaram localmente, incluindo 500 caixas determinísticas comparadas com transcrição independente de `CropImage._get_new_box`, casos de borda, validação de caixas e ordem/escala de canais.
+- Criado `pad-output.js` para distinguir um vetor de probabilidades já normalizado de logits e evitar softmax duplicado; três testes adicionais passaram.
+- O motor PAD agora mantém o resultado explicitamente inconclusivo enquanto o mapeamento das classes não for confirmado. A interface não apresenta mais a classe 1 como decisão de vivacidade.
 - Criado `tests/pad_parity.py` para baixar os artefatos fixados, verificar os SHA-256 do checkpoint e do ONNX, instanciar o modelo oficial PyTorch e comparar logits/probabilidades e argmax em três tensores determinísticos.
 - Criado workflow `.github/workflows/pad-parity.yml` para executar os testes de pré-processamento e paridade.
 
