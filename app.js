@@ -1,3 +1,4 @@
+// POC independente — publicação Cloudflare Pages pela branch poc/liveness-hibrido.
 import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 import { PadEngine } from "./pad-engine.js";
 
