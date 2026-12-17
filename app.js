@@ -66,8 +66,10 @@ function drawLandmarks(result) {
 }
 function updatePadUI(result) {
   const labels = ["Classe 0", "Classe 1", "Classe 2"];
-  setText("padState", "Mapeamento de classes pendente");
-  setText("padVerdict", "Inconclusivo — sem aprovação ou rejeição");
+  setText("padState", result.verdict === "aparencia-real-provavel" ? "Classe 1 predominante (experimental)" :
+    result.verdict === "possivel-ataque" ? "Classes de ataque predominantes (experimental)" : "Coletando amostras");
+  setText("padVerdict", result.verdict === "aparencia-real-provavel" ? "Sinal de presença real (experimental)" :
+    result.verdict === "possivel-ataque" ? "Sinal de possível ataque (experimental)" : "Análise inconclusiva");
   setText("padScore", (result.liveScore * 100).toFixed(1) + "%");
   setText("padFrames", result.votes + "/" + result.samples + " votos provisórios da classe 1");
   setText("padClasses", result.probabilities.map((p, i) => labels[i] + ": " + (p * 100).toFixed(1) + "%").join(" · "));
