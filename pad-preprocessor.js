@@ -62,16 +62,28 @@ export function calculateYakhyoPadCrop(frameW, frameH, bbox, cropScale = DEFAULT
   return { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
 }
 
+export function calculateLandmarkBounds(landmarks, frameW, frameH) {
+  if (!Array.isArray(landmarks) || !landmarks.length ||
+      !Number.isFinite(frameW) || !Number.isFinite(frameH) || frameW < 1 || frameH < 1) {
+    throw new Error("Landmarks ou dimensões inválidas para caixa facial.");
+  }
+  const xs = landmarks.map(p => p.x * frameW);
+  const ys = landmarks.map(p => p.y * frameH);
+  if ([...xs, ...ys].some(value => !Number.isFinite(value))) {
+    throw new Error("Landmarks contêm coordenadas inválidas.");
+  }
+  const left = Math.min(...xs), right = Math.max(...xs);
+  const top = Math.min(...ys), bottom = Math.max(...ys);
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
 export function createPadTensor(video, landmarks, cropScale = DEFAULT_CROP_SCALE, options = {}) {
   if (!video || !landmarks?.length || video.videoWidth < 1 || video.videoHeight < 1) {
     throw new Error("Frame ou landmarks indisponíveis.");
   }
 
-  const xs = landmarks.map(p => p.x * video.videoWidth);
-  const ys = landmarks.map(p => p.y * video.videoHeight);
-  const left = Math.min(...xs), right = Math.max(...xs);
-  const top = Math.min(...ys), bottom = Math.max(...ys);
-  const faceWidth = right - left, faceHeight = bottom - top;
+  const faceBox = calculateLandmarkBounds(landmarks, video.videoWidth, video.videoHeight);
+  const { x: left, y: top, width: faceWidth, height: faceHeight } = faceBox;
   if (faceWidth < 12 || faceHeight < 12) throw new Error("Rosto pequeno demais para análise PAD.");
 
   const cropFn = options.cropMode === "yakhyo" ? calculateYakhyoPadCrop : calculatePadCrop;
@@ -101,5 +113,12 @@ export function createPadTensor(video, landmarks, cropScale = DEFAULT_CROP_SCALE
     layout: "BGR/NCHW",
     range: options.inputRange === "0-255" ? "[0,255]" : "[0,1]"
   };
-  return { data: tensor, crop, previewCanvas: canvas, inputStats };
+  return {
+    data: tensor, crop, previewCanvas: canvas, inputStats, faceBox,
+    sourceInfo: {
+      width: video.videoWidth,
+      height: video.videoHeight,
+      aspectRatio: video.videoWidth / video.videoHeight
+    }
+  };
 }
