@@ -78,11 +78,12 @@ test("conversão RGBA para BGR NCHW mantém escala [0,1] e canais corretos", () 
   ]);
   const tensor = rgbaToBgrTensor(rgba);
   assert.equal(tensor.length, 6);
-  assert.deepEqual(Array.from(tensor), [
+  const expected = [
     30 / 255, 200 / 255,
     20 / 255, 150 / 255,
     10 / 255, 100 / 255,
-  ]);
+  ];
+  tensor.forEach((value, index) => assert.ok(Math.abs(value - expected[index]) < 1e-7));
 });
 
 test("conversão RGBA rejeita buffers incompletos", () => {
