@@ -9,21 +9,32 @@
 - Licença declarada na model card: Apache-2.0.
 - Origem dos pesos: minivision-ai/Silent-Face-Anti-Spoofing, checkpoint 2.7_80x80_MiniFASNetV2.
 - Entrada: float32 [1,3,80,80], BGR, valores [0,1].
-- Recorte: caixa facial quadrada centrada, escala 2.7, redimensionada para 80x80.
-- Saída: 3 scores; a classe 1 representa rosto real segundo o test.py oficial da Minivision. Classes 0 e 2 são apresentações não reais, sem subdivisão assumida neste projeto.
+- Recorte: caixa facial expandida em até 2,7×, preservando proporção e ajustando limites ao frame, redimensionada para 80×80.
+- Saída: três valores; a ordem de classes está em verificação.
 
 ## Verificações de segurança
 
-O app baixa o artefato de uma revisão fixa e valida tamanho e SHA-256 antes da inferência. Se qualquer verificação falhar, o motor PAD não inicia.
+O app baixa o artefato de uma revisão fixa e valida tamanho e SHA-256 antes de abrir a sessão ONNX. Se qualquer verificação falhar, o motor PAD não inicia.
+
+## Pré-processamento
+
+A geometria do recorte foi alinhada ao método `CropImage._get_new_box` do projeto original da Minivision: escala limitada pelas dimensões do frame, expansão proporcional da caixa, deslocamento para dentro dos limites, truncamento dos quatro cantos e recorte inclusivo. O tensor é convertido de RGBA para BGR, float32 NCHW, com divisão por 255.
+
+A caixa facial, porém, é calculada a partir dos landmarks do MediaPipe, enquanto a implementação original usa a caixa de um detector RetinaFace. Portanto, a geometria matemática do crop foi alinhada, mas a caixa de entrada ainda não é idêntica à referência.
+
+## Mapeamento de classes — pendente de paridade
+
+O `test.py` oficial da Minivision considera `argmax == 1` como rosto real. A model card publicada junto ao ONNX descreve a saída na ordem `[live, print-attack, replay-attack]`, o que implicaria índice 0 para live. Essas duas descrições são conflitantes.
+
+A implementação mantém índice 1 apenas como convenção provisória do código upstream e agora exibe as três pontuações individualmente. **Não se deve concluir que a classificação esteja correta até comparar, para a mesma imagem e o mesmo tensor pré-processado, as saídas do checkpoint PyTorch original e deste ONNX.** A conversão declara pesos bit-equivalentes, mas essa declaração não substitui o teste numérico de paridade.
 
 ## Limitações
 
-O checkpoint é um classificador PAD de imagem única. Não constitui prova criptográfica de câmera física, não detecta todos os ataques (por exemplo, injeção de câmera virtual, máscaras 3D ou ataques desconhecidos) e não autentica identidade. O score não é uma probabilidade calibrada de segurança. A agregação temporal desta POC é uma heurística experimental, não uma validação certificada.
-
-A documentação pública da conversão ONNX descreve uma ordem de classes diferente da convenção do projeto original. Por segurança, a implementação segue a convenção do código oficial de inferência da Minivision (classe 1 = real); a equivalência numérica deste artefato exportado ainda deve ser confirmada com um conjunto de referência antes de qualquer uso operacional.
+O checkpoint é um classificador PAD de imagem única. Não constitui prova criptográfica de câmera física, não detecta todos os ataques (por exemplo, injeção de câmera virtual, máscaras 3D ou ataques desconhecidos) e não autentica identidade. O score não é uma probabilidade calibrada de segurança. A agregação temporal de oito amostras com seis votos é uma heurística experimental, não uma validação certificada.
 
 ## Referências
 
 - https://huggingface.co/garciafido/minifasnet-v2-anti-spoofing-onnx
 - https://github.com/minivision-ai/Silent-Face-Anti-Spoofing/blob/master/test.py
 - https://github.com/minivision-ai/Silent-Face-Anti-Spoofing/blob/master/src/anti_spoof_predict.py
+- https://github.com/minivision-ai/Silent-Face-Anti-Spoofing/blob/master/src/generate_patches.py
