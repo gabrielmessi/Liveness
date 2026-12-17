@@ -1,4 +1,4 @@
-// POC independente — publicação Cloudflare Pages pela branch poc/liveness-hibrido.
+// POC independente — branch poc/liveness-hibrido.
 import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 import { PadEngine } from "./pad-engine.js";
 
@@ -65,12 +65,15 @@ function drawLandmarks(result) {
   }
 }
 function updatePadUI(result) {
+  const labels = ["Classe 0", "Classe 1", "Classe 2"];
   setText("padState", result.verdict === "aparencia-real-provavel" ? "Aparência real provável" :
     result.verdict === "possivel-ataque" ? "Possível ataque" : "Coletando amostras");
-  setText("padVerdict", result.verdict === "aparencia-real-provavel" ? "Sinal de aparência real" :
-    result.verdict === "possivel-ataque" ? "Sinal de apresentação suspeita" : "Análise inconclusiva");
+  setText("padVerdict", result.verdict === "aparencia-real-provavel" ? "Sinal provisório da classe 1" :
+    result.verdict === "possivel-ataque" ? "Classe diferente de 1 predominante" : "Análise inconclusiva");
   setText("padScore", (result.liveScore * 100).toFixed(1) + "%");
-  setText("padFrames", result.votes + "/" + result.samples + " votos de aparência real");
+  setText("padFrames", result.votes + "/" + result.samples + " votos provisórios da classe 1");
+  setText("padClasses", result.probabilities.map((p, i) => labels[i] + ": " + (p * 100).toFixed(1) + "%").join(" · "));
+  setText("padCrop", result.crop.x + ", " + result.crop.y + " · " + result.crop.width + " × " + result.crop.height + " px");
 }
 async function loop() {
   if (!landmarker || video.readyState < 2) { raf=requestAnimationFrame(loop); return; }
@@ -111,6 +114,8 @@ async function loop() {
       setText("padVerdict","Aguardando rosto");
       setText("padScore","—");
       setText("padFrames","0/0 amostras");
+      setText("padClasses","—");
+      setText("padCrop","—");
     }
     fpsFrames++;
     if (!fpsStarted) fpsStarted=now;
@@ -138,6 +143,8 @@ async function start() {
       setText("padVerdict","Aguardando rosto");
       setText("padScore","—");
       setText("padFrames","0/0 amostras");
+      setText("padClasses","—");
+      setText("padCrop","—");
       setText("padContract", contract.input + " → " + contract.output);
       padAvailable = true; padFailed = false;
     } catch (error) {
@@ -169,7 +176,7 @@ function stop() {
   setText("challengeResult","Não iniciado");$("challengeProgress").style.width="0%";
   setText("onnxState","Não carregado");setText("padState","Modelo não conectado");
   setText("padVerdict","Aguardando câmera");setText("padScore","—");setText("padFrames","0/0 amostras");
-  setText("padContract","—");
+  setText("padContract","—");setText("padClasses","—");setText("padCrop","—");
   setMessage("A câmera será iniciada somente após sua autorização.");
   framesWithFace=0;challenge=null;challengeDone=false;fpsFrames=0;fpsStarted=0;lastVideoTime=-1;lastPadAt=0;
 }
