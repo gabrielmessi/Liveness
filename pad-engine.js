@@ -1,6 +1,7 @@
 import { loadOnnxRuntime } from "./onnx-adapter.js";
 import { createPadTensor } from "./pad-preprocessor.js";
 import { interpretPadOutput } from "./pad-output.js";
+import { summarizePadWindow } from "./pad-classification.js";
 
 // Artefato e revisão imutáveis; tamanho e SHA-256 são verificados antes da inferência.
 export const PAD_MODEL_URL = "https://huggingface.co/garciafido/minifasnet-v2-anti-spoofing-onnx/resolve/d29c87568ca9b5662da803b10f217c4db20b142b/minifasnet_v2.onnx";
@@ -8,8 +9,6 @@ export const PAD_MODEL_SHA256 = "d7b3cd9ba8a7ceb13baa8c4720902e27ca3112eff52f926
 
 // Paridade numérica confirma ONNX equivalente aos logits PyTorch; upstream declara índice 1 como real.
 export const LIVE_CLASS_INDEX = 1;
-const WINDOW_SIZE = 8;
-const MIN_LIVE_VOTES = 6;
 
 function hex(buffer) {
   return [...new Uint8Array(buffer)].map(v => v.toString(16).padStart(2, "0")).join("");
@@ -62,18 +61,12 @@ export class PadEngine {
     this.history.push({ live: frameLive, score: liveScore });
     if (this.history.length > WINDOW_SIZE) this.history.shift();
 
-    const votes = this.history.filter(item => item.live).length;
-    const spoofVotes = this.history.length - votes;
-    const meanLiveScore = this.history.reduce((sum, item) => sum + item.score, 0) / this.history.length;
-    let verdict = "inconclusivo-mapeamento-pendente";
-    if (CLASS_MAPPING_VERIFIED && this.history.length === WINDOW_SIZE) {
-      if (votes >= MIN_LIVE_VOTES) verdict = "aparencia-real-provavel";
-      else if (spoofVotes >= MIN_LIVE_VOTES) verdict = "possivel-ataque";
-    }
+    const temporal = summarizePadWindow(this.history);
+    const verdict = CLASS_MAPPING_VERIFIED ? temporal.verdict : "inconclusivo";
 
     return {
-      verdict, liveScore: meanLiveScore, frameLive, predictedClass,
-      votes, spoofVotes, samples: this.history.length,
+      verdict, liveScore: temporal.meanLiveScore, frameLive, predictedClass,
+      votes: temporal.votes, spoofVotes: temporal.nonLiveVotes, samples: temporal.samples,
       probabilities, outputKind: interpreted.outputKind, crop: prepared.crop,
       rawOutputs: [...output],
       inputStats: prepared.inputStats,
