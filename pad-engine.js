@@ -117,6 +117,8 @@ export class PadEngine {
         id: model.id,
         cropScale: model.cropScale,
         crop: prepared.crop,
+        faceBox: prepared.faceBox,
+        sourceInfo: prepared.sourceInfo,
         probabilities: interpreted.probabilities,
         evidence: calculateClassOneEvidence(output),
         rawOutputs: [...output],
@@ -153,6 +155,8 @@ export class PadEngine {
       probabilities,
       outputKind: "logits",
       crop: modelResults[0].crop,
+      faceBox: modelResults[0].faceBox,
+      sourceInfo: modelResults[0].sourceInfo,
       rawOutputs: modelResults.map(item => ({ id: item.id, values: item.rawOutputs })),
       modelProbabilities: modelResults.map(item => ({ id: item.id, values: item.probabilities })),
       modelEvidence: modelResults.map(item => ({ id: item.id, ...item.evidence })),
@@ -162,6 +166,8 @@ export class PadEngine {
       modelInputs: modelResults.map(item => ({
         id: item.id,
         crop: item.crop,
+        faceBox: item.faceBox,
+        sourceInfo: item.sourceInfo,
         inputStats: item.inputStats
       })),
       inputStats: modelResults[0].inputStats,
