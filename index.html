@@ -17,7 +17,7 @@
     <section class="intro">
       <p class="eyebrow">PROTÓTIPO INDEPENDENTE</p>
       <h2>Validação facial em camadas.</h2>
-      <p>Captura com MediaPipe e análise PAD experimental com MiniFASNet-V2 via ONNX Runtime Web.</p>
+      <p>Captura com MediaPipe e análise PAD experimental com MiniFASNet-V2 + V1SE via ONNX Runtime Web.</p>
     </section>
     <section class="workspace">
       <article class="camera-card">
@@ -50,7 +50,7 @@
           <p id="challengeResult" class="challenge-result">Não iniciado</p>
         </article>
         <article class="result-card model-card">
-          <p class="eyebrow">MOTOR PAD · MINIFASNET-V2</p>
+          <p class="eyebrow">MOTOR PAD · MINIFASNET ENSEMBLE</p>
           <div class="metric"><span>ONNX Runtime Web</span><strong id="onnxState">Não carregado</strong></div>
           <div class="metric"><span>Modelo PAD</span><strong id="padState">Não inicializado</strong></div>
           <div class="metric"><span>Classificação experimental</span><strong id="padVerdict">Aguardando câmera</strong></div>
@@ -62,18 +62,19 @@
           <div class="pad-diagnostics">
             <p class="eyebrow">DIAGNÓSTICO LOCAL DO MODELO</p>
             <canvas id="padPreview" width="80" height="80" aria-label="Prévia do recorte 80 por 80 enviado ao modelo"></canvas>
-            <p class="muted small">Saída bruta ONNX: <span id="padRaw">—</span></p>
+            <p class="muted small">Saídas brutas ONNX: <span id="padRaw">—</span></p>
+            <p class="muted small">Pontuações individuais dos modelos: <span id="padModelScores">—</span></p>
             <p class="muted small">Entrada: <span id="padInputStats">—</span></p>
             <p class="muted small">Formato da saída: <span id="padOutputShape">—</span></p>
             <p class="muted small">Interpretação da saída: <span id="padOutputKind">—</span></p>
           </div>
-          <div class="classification-note"><p class="eyebrow">COMO A CLASSIFICAÇÃO É CALCULADA</p><p class="muted small">A cada análise, o modelo gera três scores. O maior define a classe prevista. A janela reúne 8 amostras: 6 ou mais previsões da classe 1 geram “Classe 1 predominante”; 6 ou mais previsões das classes 0/2 geram “Classes 0/2 predominantes”. Nos demais casos, o resultado é inconclusivo.</p><p class="muted small">O score da classe 1 é a saída do softmax, não uma probabilidade calibrada de vivacidade. Classes 0 e 2 ainda não têm interpretação individual validada. Nenhuma classificação libera registro de ponto.</p></div>
+          <div class="classification-note"><p class="eyebrow">COMO A CLASSIFICAÇÃO É CALCULADA</p><p class="muted small">A cada análise, o modelo gera três scores. O maior define a classe prevista. A janela reúne 8 amostras: 6 ou mais previsões da classe 1 geram “Classe 1 predominante”; 6 ou mais previsões das classes 0/2 geram “Classes 0/2 predominantes”. Nos demais casos, o resultado é inconclusivo.</p><p class="muted small">O resultado combina a média das saídas softmax de dois modelos: V2 com recorte 2,7× e V1SE com recorte 4,0×, seguindo a estratégia de soma da referência. Os scores não são probabilidades calibradas. Classes 0 e 2 não têm interpretação individual validada. Nenhuma classificação libera registro de ponto.</p></div>
         </article>
       </aside>
     </section>
     <section class="notice">
       <strong>Importante: demonstração técnica, não autenticação.</strong>
-      <p>O PAD é uma primeira camada contra ataques de apresentação. A janela temporal e o resultado visual ainda não foram calibrados nem validados com dados de referência. Falhas de modelo mantêm a análise inconclusiva. Não use para registrar ponto ou tomar decisões trabalhistas.</p>
+      <p>O PAD é uma camada experimental contra ataques de apresentação. O ensemble ainda precisa ser validado com capturas reais e ataques controlados. A janela temporal e o resultado visual ainda não foram calibrados nem validados com dados de referência. Falhas de modelo mantêm a análise inconclusiva. Não use para registrar ponto ou tomar decisões trabalhistas.</p>
     </section>
     <footer>POC isolada · Nenhuma alteração no fluxo de produção</footer>
   </main>
