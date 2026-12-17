@@ -87,13 +87,21 @@ function updatePadUI(result) {
   setText("padScore", (result.liveScore * 100).toFixed(1) + "%");
   setText("padFrames", result.votes + "/" + result.samples + " previsões da classe 1");
   setText("padClasses", result.probabilities.map((p, i) => labels[i] + ": " + (p * 100).toFixed(1) + "%").join(" · "));
-  setText("padCrop", result.crop.x + ", " + result.crop.y + " · " + result.crop.width + " × " + result.crop.height + " px");
+  const modelInputs = result.modelInputs || [{
+    id: "MiniFASNet-V2", crop: result.crop, inputStats: result.inputStats
+  }];
+  setText("padCrop", modelInputs.map(item =>
+    item.id + ": " + item.crop.x + ", " + item.crop.y + " · " +
+    item.crop.width + " × " + item.crop.height + " px"
+  ).join(" | "));
   setText("padRaw", result.rawOutputs.map(item => item.id + ": " + item.values.map(v => Number(v).toFixed(5)).join(" · ")).join(" | "));
   setText("padModelScores", result.modelProbabilities.map(item => item.id + ": " + item.values.map((p, i) => "C" + i + " " + (p * 100).toFixed(1) + "%").join(", ")).join(" | "));
-  setText("padInputStats", "min " + result.inputStats.min.toFixed(4) +
-    " · máx " + result.inputStats.max.toFixed(4) +
-    " · média " + result.inputStats.mean.toFixed(4) +
-    " · " + result.inputStats.layout + " " + result.inputStats.range);
+  setText("padInputStats", modelInputs.map(item =>
+    item.id + ": min " + item.inputStats.min.toFixed(4) +
+    " · máx " + item.inputStats.max.toFixed(4) +
+    " · média " + item.inputStats.mean.toFixed(4) +
+    " · " + item.inputStats.layout + " " + item.inputStats.range
+  ).join(" | "));
   setText("padOutputShape", "[" + result.outputShape.join(", ") + "]");
   setText("padOutputKind", result.outputKind === "probabilities" ? "Probabilidades fornecidas pelo modelo (não calibradas)" : "Logits convertidos por softmax (não calibrado)");
   const preview = $("padPreview");
