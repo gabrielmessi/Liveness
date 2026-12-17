@@ -74,6 +74,18 @@ function updatePadUI(result) {
   setText("padFrames", result.votes + "/" + result.samples + " votos provisórios da classe 1");
   setText("padClasses", result.probabilities.map((p, i) => labels[i] + ": " + (p * 100).toFixed(1) + "%").join(" · "));
   setText("padCrop", result.crop.x + ", " + result.crop.y + " · " + result.crop.width + " × " + result.crop.height + " px");
+  setText("padRaw", result.rawOutputs.map(v => Number(v).toFixed(5)).join(" · "));
+  setText("padInputStats", "min " + result.inputStats.min.toFixed(4) +
+    " · máx " + result.inputStats.max.toFixed(4) +
+    " · média " + result.inputStats.mean.toFixed(4) +
+    " · " + result.inputStats.layout + " " + result.inputStats.range);
+  setText("padOutputShape", "[" + result.outputShape.join(", ") + "]");
+  const preview = $("padPreview");
+  const previewContext = preview?.getContext("2d");
+  if (previewContext && result.previewCanvas) {
+    previewContext.clearRect(0, 0, preview.width, preview.height);
+    previewContext.drawImage(result.previewCanvas, 0, 0, preview.width, preview.height);
+  }
 }
 async function loop() {
   if (!landmarker || video.readyState < 2) { raf=requestAnimationFrame(loop); return; }
@@ -116,6 +128,9 @@ async function loop() {
       setText("padFrames","0/0 amostras");
       setText("padClasses","—");
       setText("padCrop","—");
+      setText("padRaw","—"); setText("padInputStats","—"); setText("padOutputShape","—");
+      const preview = $("padPreview");
+      preview?.getContext("2d")?.clearRect(0, 0, preview.width, preview.height);
     }
     fpsFrames++;
     if (!fpsStarted) fpsStarted=now;
@@ -177,6 +192,9 @@ function stop() {
   setText("onnxState","Não carregado");setText("padState","Modelo não conectado");
   setText("padVerdict","Aguardando câmera");setText("padScore","—");setText("padFrames","0/0 amostras");
   setText("padContract","—");setText("padClasses","—");setText("padCrop","—");
+  setText("padRaw","—");setText("padInputStats","—");setText("padOutputShape","—");
+  const preview = $("padPreview");
+  preview?.getContext("2d")?.clearRect(0, 0, preview.width, preview.height);
   setMessage("A câmera será iniciada somente após sua autorização.");
   framesWithFace=0;challenge=null;challengeDone=false;fpsFrames=0;fpsStarted=0;lastVideoTime=-1;lastPadAt=0;
 }
