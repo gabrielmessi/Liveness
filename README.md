@@ -4,6 +4,8 @@ Protótipo independente na branch `poc/liveness-hibrido`. Não altera os fluxos 
 
 **Ambiente público de testes:** https://liveness-5ie.pages.dev
 
+A hospedagem publica automaticamente os commits desta branch.
+
 > A publicação é uma POC experimental. Não usar para registrar ponto, autorizar acesso ou tomar decisões trabalhistas.
 
 ## O que existe
