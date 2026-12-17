@@ -58,6 +58,9 @@ def main() -> int:
     if actual_onnx_hash != ONNX_SHA256:
         raise RuntimeError(f"ONNX SHA-256 mismatch: {actual_onnx_hash}")
 
+    upstream_test_source = (UPSTREAM / "test.py").read_text(encoding="utf-8")
+    if "if label == 1:" not in upstream_test_source:
+        raise RuntimeError("Could not verify the upstream real-face class index.")
     sys.path.insert(0, str(UPSTREAM))
     from src.model_lib.MiniFASNet import MiniFASNetV2
 
@@ -128,6 +131,7 @@ def main() -> int:
         "torch_version": torch.__version__,
         "onnxruntime_version": ort.__version__,
         "onnx_graph_tail_ops": graph_output_nodes,
+        "live_class_index": 1,
         "class_convention": "Minivision upstream test.py declares class index 1 as real",
         "fixtures": comparisons,
         "max_selected_abs_error": max_abs,
@@ -139,6 +143,8 @@ def main() -> int:
 
     if any(not item["argmax_matches"] for item in comparisons):
         raise RuntimeError("ONNX/PyTorch class argmax mismatch.")
+    if any(item["best_contract"] != "logits" for item in comparisons):
+        raise RuntimeError("ONNX output contract differs from the verified PyTorch logits.")
     if max_abs > report["tolerance"]:
         raise RuntimeError(f"ONNX/PyTorch numerical parity failed: max error {max_abs}")
     return 0
