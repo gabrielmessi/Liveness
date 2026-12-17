@@ -1,8 +1,6 @@
-// Pré-processamento MiniFASNet-V2 2.7_80x80.
-// Reproduz a geometria de CropImage._get_new_box da implementação Minivision.
-// A caixa vem dos landmarks do MediaPipe; portanto, o detector ainda difere do upstream.
+// Pré-processamento MiniFASNet: BGR float32 NCHW [0,1].
 const INPUT_SIZE = 80;
-const CROP_SCALE = 2.7;
+const DEFAULT_CROP_SCALE = 2.7;
 
 export function rgbaToBgrTensor(rgba) {
   if (!rgba || rgba.length === 0 || rgba.length % 4 !== 0) {
@@ -19,15 +17,14 @@ export function rgbaToBgrTensor(rgba) {
   return tensor;
 }
 
-export function calculatePadCrop(frameW, frameH, bbox) {
+export function calculatePadCrop(frameW, frameH, bbox, cropScale = DEFAULT_CROP_SCALE) {
   const [x, y, boxW, boxH] = bbox;
-  if (![frameW, frameH, x, y, boxW, boxH].every(Number.isFinite) ||
-      frameW < 2 || frameH < 2 || boxW < 12 || boxH < 12) {
-    throw new Error("Caixa facial inválida para análise PAD.");
+  if (![frameW, frameH, x, y, boxW, boxH, cropScale].every(Number.isFinite) ||
+      frameW < 2 || frameH < 2 || boxW < 12 || boxH < 12 || cropScale <= 0) {
+    throw new Error("Caixa facial ou escala inválida para análise PAD.");
   }
 
-  // Mesmo limite de escala e preservação da proporção usados no CropImage upstream.
-  const scale = Math.min((frameH - 1) / boxH, (frameW - 1) / boxW, CROP_SCALE);
+  const scale = Math.min((frameH - 1) / boxH, (frameW - 1) / boxW, cropScale);
   const newWidth = boxW * scale;
   const newHeight = boxH * scale;
   const centerX = x + boxW / 2;
@@ -37,13 +34,11 @@ export function calculatePadCrop(frameW, frameH, bbox) {
   let right = centerX + newWidth / 2;
   let bottom = centerY + newHeight / 2;
 
-  // Desloca a caixa inteira para dentro do frame, como no código de referência.
   if (left < 0) { right -= left; left = 0; }
   if (top < 0) { bottom -= top; top = 0; }
   if (right > frameW - 1) { left -= right - frameW + 1; right = frameW - 1; }
   if (bottom > frameH - 1) { top -= bottom - frameH + 1; bottom = frameH - 1; }
 
-  // O código Python converte os quatro limites para int (truncamento).
   left = Math.trunc(left);
   top = Math.trunc(top);
   right = Math.trunc(right);
@@ -51,7 +46,7 @@ export function calculatePadCrop(frameW, frameH, bbox) {
   return { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
 }
 
-export function createPadTensor(video, landmarks) {
+export function createPadTensor(video, landmarks, cropScale = DEFAULT_CROP_SCALE) {
   if (!video || !landmarks?.length || video.videoWidth < 1 || video.videoHeight < 1) {
     throw new Error("Frame ou landmarks indisponíveis.");
   }
@@ -63,26 +58,18 @@ export function createPadTensor(video, landmarks) {
   const faceWidth = right - left, faceHeight = bottom - top;
   if (faceWidth < 12 || faceHeight < 12) throw new Error("Rosto pequeno demais para análise PAD.");
 
-  const crop = calculatePadCrop(video.videoWidth, video.videoHeight, [
-    left, top, faceWidth, faceHeight
-  ]);
+  const crop = calculatePadCrop(video.videoWidth, video.videoHeight,
+    [left, top, faceWidth, faceHeight], cropScale);
 
   const canvas = document.createElement("canvas");
   canvas.width = INPUT_SIZE;
   canvas.height = INPUT_SIZE;
   const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) throw new Error("Não foi possível criar o canvas de pré-processamento.");
-  context.drawImage(
-    video,
-    crop.x, crop.y, crop.width, crop.height,
-    0, 0, INPUT_SIZE, INPUT_SIZE
-  );
+  context.drawImage(video, crop.x, crop.y, crop.width, crop.height, 0, 0, INPUT_SIZE, INPUT_SIZE);
   const rgba = context.getImageData(0, 0, INPUT_SIZE, INPUT_SIZE).data;
-
-  // Equivalente ao ToTensor() do upstream: BGR HWC -> float32 NCHW em [0,1].
   const tensor = rgbaToBgrTensor(rgba);
-  const plane = INPUT_SIZE * INPUT_SIZE;
-  // Diagnóstico local: estatísticas do tensor e canvas do recorte exato enviado ao ONNX.
+
   let min = Infinity, max = -Infinity, sum = 0;
   for (let i = 0; i < tensor.length; i++) {
     const value = tensor[i];
