@@ -156,6 +156,7 @@ async function start() {
     try {
       const contract = await padEngine.initialize(status => setText("padState", status));
       setText("onnxState","Runtime carregado");
+      setText("padError","");
       setText("padState","2 modelos carregados");
       setText("padVerdict","Aguardando rosto");
       setText("padScore","—");
@@ -166,7 +167,8 @@ async function start() {
       padAvailable = true; padFailed = false;
     } catch (error) {
       padAvailable = false; padFailed = true;
-      setText("onnxState","Indisponível");
+      setText("onnxState","Falha na inicialização");
+      setText("padError",error?.message || String(error));
       setText("padState","Modelo não inicializado");
       setText("padVerdict","Inconclusivo — não liberar");
       setMessage("A câmera funciona, mas o PAD não carregou. Nenhuma aprovação é possível.");
@@ -191,7 +193,7 @@ function stop() {
   setText("faceResult","Aguardando");setText("landmarkResult","—");setText("stabilityResult","—");setText("fpsResult","—");
   setText("challengeTitle","Aguardando câmera");setText("challengeText","Depois de detectar o rosto, será solicitado um desafio demonstrativo.");
   setText("challengeResult","Não iniciado");$("challengeProgress").style.width="0%";
-  setText("onnxState","Não carregado");setText("padState","Modelo não conectado");
+  setText("onnxState","Não carregado");setText("padState","Modelo não conectado");setText("padError","");
   setText("padVerdict","Aguardando câmera");setText("padScore","—");setText("padFrames","0/0 amostras");
   setText("padContract","—");setText("padClasses","—");setText("padCrop","—");
   setText("padRaw","—");setText("padModelScores","—");setText("padInputStats","—");setText("padOutputShape","—");setText("padOutputKind","—");
