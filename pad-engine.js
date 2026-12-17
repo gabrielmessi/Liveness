@@ -28,19 +28,34 @@ function hex(buffer) {
 
 async function loadVerifiedModel(ort, config, onStatus) {
   onStatus("Baixando " + config.id + "…");
-  const response = await fetch(config.url, { mode: "cors", cache: "force-cache" });
-  if (!response.ok) throw new Error("Não foi possível baixar " + config.id + " (" + response.status + ").");
-  const modelBytes = await response.arrayBuffer();
+  let response;
+  try {
+    response = await fetch(config.url, { mode: "cors", cache: "force-cache" });
+  } catch (error) {
+    throw new Error("Falha de rede/CORS ao baixar " + config.id + " em " + config.url + ". Detalhe do navegador: " + (error?.message || String(error)));
+  }
+  if (!response.ok) throw new Error("Download de " + config.id + " retornou HTTP " + response.status + " em " + config.url);
+  let modelBytes;
+  try {
+    modelBytes = await response.arrayBuffer();
+  } catch (error) {
+    throw new Error("O download de " + config.id + " iniciou, mas o arquivo não pôde ser lido: " + (error?.message || String(error)));
+  }
   if (modelBytes.byteLength !== config.bytes) {
     throw new Error("Tamanho inesperado do artefato " + config.id + "; carregamento bloqueado.");
   }
   const digest = hex(await crypto.subtle.digest("SHA-256", modelBytes));
   if (digest !== config.sha256) throw new Error("SHA-256 de " + config.id + " não confere; carregamento bloqueado.");
 
-  const session = await ort.InferenceSession.create(modelBytes, {
-    executionProviders: ["wasm"],
-    graphOptimizationLevel: "all"
-  });
+  let session;
+  try {
+    session = await ort.InferenceSession.create(modelBytes, {
+      executionProviders: ["wasm"],
+      graphOptimizationLevel: "all"
+    });
+  } catch (error) {
+    throw new Error("O ONNX Runtime foi carregado, mas falhou ao criar a sessão WASM de " + config.id + ". Verifique o download dos arquivos .wasm e a compatibilidade do modelo. Detalhe: " + (error?.message || String(error)));
+  }
   if (!session.inputNames?.length || !session.outputNames?.length) {
     session.release();
     throw new Error("Contrato ONNX inválido para " + config.id + ".");
@@ -57,8 +72,17 @@ export class PadEngine {
 
   async initialize(onStatus = () => {}) {
     onStatus("Inicializando ONNX Runtime…");
-    this.ort = await loadOnnxRuntime();
-    this.models = await Promise.all(PAD_MODELS.map(config => loadVerifiedModel(this.ort, config, onStatus)));
+    try {
+      this.ort = await loadOnnxRuntime();
+    } catch (error) {
+      throw new Error("Falha ao carregar o próprio ONNX Runtime Web: " + (error?.message || String(error)));
+    }
+    onStatus("ONNX Runtime carregado; iniciando download dos modelos…");
+    this.models = [];
+    for (const config of PAD_MODELS) {
+      const model = await loadVerifiedModel(this.ort, config, onStatus);
+      this.models.push(model);
+    }
     onStatus("Dois modelos MiniFASNet carregados e verificados");
     return {
       input: this.models.map(model => model.session.inputNames[0]).join(" + "),
