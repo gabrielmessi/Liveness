@@ -1,16 +1,17 @@
 import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
-import { loadOnnxRuntime } from "./onnx-adapter.js";
+import { PadEngine } from "./pad-engine.js";
 
 const $ = (id) => document.getElementById(id);
 const video = $("video");
 const canvas = $("overlay");
 const ctx = canvas.getContext("2d");
 let stream = null, landmarker = null, raf = 0, lastVideoTime = -1;
-let framesWithFace = 0, lastFrameAt = 0, fpsFrames = 0, fpsStarted = 0;
+let framesWithFace = 0, fpsFrames = 0, fpsStarted = 0;
 let challenge = null, challengeDone = false, blinkStarted = false;
-let previousBlink = 0;
+let padEngine = null, padAvailable = false, padFailed = false;
+let lastPadAt = 0, padBusy = false;
 
-function setText(id, value) { $(id).textContent = value; }
+function setText(id, value) { const el = $(id); if (el) el.textContent = value; }
 function setMessage(value) { $("cameraMessage").textContent = value; }
 function resizeCanvas() {
   const w = video.videoWidth || 640, h = video.videoHeight || 480;
@@ -18,7 +19,7 @@ function resizeCanvas() {
 }
 function chooseChallenge() {
   challenge = Math.random() > .5 ? "blink" : "smile";
-  challengeDone = false; blinkStarted = false; previousBlink = 0;
+  challengeDone = false; blinkStarted = false;
   setText("challengeTitle", challenge === "blink" ? "Piscar os olhos" : "Sorrir");
   setText("challengeText", challenge === "blink" ? "Pisque naturalmente uma vez." : "Faça um sorriso breve.");
   setText("challengeResult", "Aguardando ação");
@@ -43,7 +44,6 @@ function checkChallenge(result) {
     setMessage("Movimento detectado. Isso não comprova vivacidade contra ataques.");
   }
 }
-
 async function initLandmarker() {
   setText("faceResult", "Carregando modelo…");
   const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
@@ -63,7 +63,15 @@ function drawLandmarks(result) {
     const p=points[i]; ctx.beginPath(); ctx.arc(p.x*canvas.width,p.y*canvas.height,1.25,0,Math.PI*2);ctx.fill();
   }
 }
-function loop() {
+function updatePadUI(result) {
+  setText("padState", result.verdict === "aparencia-real-provavel" ? "Aparência real provável" :
+    result.verdict === "possivel-ataque" ? "Possível ataque" : "Coletando amostras");
+  setText("padVerdict", result.verdict === "aparencia-real-provavel" ? "Sinal de aparência real" :
+    result.verdict === "possivel-ataque" ? "Sinal de apresentação suspeita" : "Análise inconclusiva");
+  setText("padScore", (result.liveScore * 100).toFixed(1) + "%");
+  setText("padFrames", result.votes + "/" + result.samples + " votos de aparência real");
+}
+async function loop() {
   if (!landmarker || video.readyState < 2) { raf=requestAnimationFrame(loop); return; }
   if (video.currentTime !== lastVideoTime) {
     lastVideoTime = video.currentTime;
@@ -78,17 +86,34 @@ function loop() {
       setText("stabilityResult",framesWithFace > 20 ? "Captura contínua" : "Analisando…");
       setMessage("Mantenha o rosto dentro da moldura.");
       checkChallenge(result);
+      if (padAvailable && !padFailed && !padBusy && now - lastPadAt >= 300) {
+        padBusy = true; lastPadAt = now;
+        try {
+          const padResult = await padEngine.analyze(video, face);
+          updatePadUI(padResult);
+        } catch (error) {
+          padFailed = true; padAvailable = false;
+          setText("padState","Falha na inferência");
+          setText("padVerdict","Inconclusivo — não liberar");
+          setMessage("O motor PAD apresentou erro. A análise foi interrompida.");
+          console.error("MiniFASNet PAD:", error);
+        } finally { padBusy = false; }
+      }
     } else {
       framesWithFace=0;
       setText("faceResult","Não detectado");
       setText("landmarkResult","—");
       setText("stabilityResult","Sem rosto");
       setMessage("Posicione o rosto dentro da moldura.");
+      padEngine?.reset();
+      setText("padState", padFailed ? "Indisponível" : padAvailable ? "Aguardando rosto" : "Não inicializado");
+      setText("padVerdict","Aguardando rosto");
+      setText("padScore","—");
+      setText("padFrames","0/0 amostras");
     }
     fpsFrames++;
     if (!fpsStarted) fpsStarted=now;
     if (now-fpsStarted>=1000) { setText("fpsResult",String(Math.round(fpsFrames*1000/(now-fpsStarted))));fpsFrames=0;fpsStarted=now; }
-    lastFrameAt=now;
   }
   raf=requestAnimationFrame(loop);
 }
@@ -104,16 +129,25 @@ async function start() {
     $("stopBtn").disabled=false;
     setText("cameraState","Câmera ativa");
     setMessage("Centralize o rosto para iniciar a análise.");
-    loop();
+    padEngine = new PadEngine();
     try {
-      await loadOnnxRuntime();
+      const contract = await padEngine.initialize(status => setText("padState", status));
       setText("onnxState","Runtime carregado");
-      setText("padState","Aguardando arquivo do modelo");
-    } catch (e) {
+      setText("padState","MiniFASNet pronto");
+      setText("padVerdict","Aguardando rosto");
+      setText("padScore","—");
+      setText("padFrames","0/0 amostras");
+      setText("padContract", contract.input + " → " + contract.output);
+      padAvailable = true; padFailed = false;
+    } catch (error) {
+      padAvailable = false; padFailed = true;
       setText("onnxState","Indisponível");
-      setText("padState","Não inicializado");
-      console.warn("ONNX Runtime:",e);
+      setText("padState","Modelo não inicializado");
+      setText("padVerdict","Inconclusivo — não liberar");
+      setMessage("A câmera funciona, mas o PAD não carregou. Nenhuma aprovação é possível.");
+      console.error("Inicialização PAD:", error);
     }
+    loop();
   } catch (error) {
     stop();
     setText("cameraState","Falha ao iniciar");
@@ -126,13 +160,17 @@ function stop() {
   cancelAnimationFrame(raf); raf=0;
   if (stream) stream.getTracks().forEach(t=>t.stop());
   stream=null; video.srcObject=null; ctx.clearRect(0,0,canvas.width,canvas.height);
+  padEngine?.dispose(); padEngine=null; padAvailable=false; padFailed=false; padBusy=false;
   $("startBtn").disabled=false; $("stopBtn").disabled=true;
   setText("cameraState","Câmera desligada");
   setText("faceResult","Aguardando");setText("landmarkResult","—");setText("stabilityResult","—");setText("fpsResult","—");
   setText("challengeTitle","Aguardando câmera");setText("challengeText","Depois de detectar o rosto, será solicitado um desafio demonstrativo.");
   setText("challengeResult","Não iniciado");$("challengeProgress").style.width="0%";
+  setText("onnxState","Não carregado");setText("padState","Modelo não conectado");
+  setText("padVerdict","Aguardando câmera");setText("padScore","—");setText("padFrames","0/0 amostras");
+  setText("padContract","—");
   setMessage("A câmera será iniciada somente após sua autorização.");
-  framesWithFace=0;challenge=null;challengeDone=false;fpsFrames=0;fpsStarted=0;
+  framesWithFace=0;challenge=null;challengeDone=false;fpsFrames=0;fpsStarted=0;lastVideoTime=-1;lastPadAt=0;
 }
 $("startBtn").addEventListener("click",start);
 $("stopBtn").addEventListener("click",stop);
