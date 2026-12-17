@@ -67,7 +67,7 @@ A POC agora carrega também o modelo V1SE usado pelo pipeline de referência:
 - Entrada: BGR float32 NCHW [1,3,80,80], valores [0,255] conforme ao pré-processamento de inferência do repositório Yakhyo.
 - Saída esperada: três logits; classe 1 = real conforme convenção Minivision.
 
-O runtime executa V2 com escala 2,7× e V1SE com escala 4,0×. Cada saída recebe softmax uma vez e as probabilidades são combinadas por média, equivalente em classe vencedora à soma de probabilidades da implementação original. A paridade numérica V1SE/PyTorch deve ser executada com tensores BGR em [0,255], exatamente como no caminho de produção. Os testes anteriores reutilizavam fixtures [0,1] do V2 e, portanto, não validavam a faixa efetiva de entrada do V1SE. O script foi corrigido para separar as faixas; a aprovação do CI ainda precisa ser confirmada.
+O runtime executa V2 com escala 2,7× e V1SE com escala 4,0×. Cada saída recebe softmax uma vez e as probabilidades são combinadas por média, equivalente em classe vencedora à soma de probabilidades da implementação original. A paridade numérica dos dois modelos/PyTorch é executada com tensores BGR em [0,255], exatamente como nos caminhos de produção. Os testes anteriores usavam fixtures [0,1] para V2 e só escalavam V1SE, portanto não validavam a faixa efetiva do V2. O script foi corrigido para usar a mesma faixa [0,255] nos dois modelos; a aprovação do CI ainda precisa ser confirmada.
 
 Fonte do artefato: https://github.com/yakhyo/face-anti-spoofing/releases/tag/weights
 Fonte do pipeline original: https://github.com/minivision-ai/Silent-Face-Anti-Spoofing
