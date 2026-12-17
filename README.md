@@ -30,7 +30,7 @@ Pesquisar uma validação de presença facial em camadas, capaz de identificar s
 - [Modelo de ameaças](docs/THREAT_MODEL.md): foto, replay, máscaras, deepfake, câmera virtual e injeção.
 - [Contrato de classificação](docs/CLASSIFICATION.md): códigos internos, semântica e mensagens de interface.
 - [Roadmap](docs/ROADMAP.md): fases, critérios de saída e limites de integração.
-- [Auditoria da Fase 1](docs/PHASE1_AUDIT.md): achados confirmados, testes locais e pendências de paridade.
+- [Auditoria da Fase 1](docs/PHASE1_AUDIT.md): paridade aprovada, classe real confirmada e próximos riscos.
 - [Protocolo de validação PAD](PAD_VALIDATION.md): paridade, recorte, matriz de testes e métricas.
 - [Meta de qualidade](TARGET_96.md): critérios quantitativos de aceitação.
 
@@ -38,7 +38,7 @@ Pesquisar uma validação de presença facial em camadas, capaz de identificar s
 
 O modelo é carregado sob demanda e seu tamanho e SHA-256 são verificados antes da criação da sessão. A geometria de expansão do recorte segue o método de referência da Minivision, mas a caixa facial ainda é derivada dos landmarks do MediaPipe, não do RetinaFace usado na implementação original.
 
-O índice de classe real permanece provisório. O teste oficial da Minivision e a descrição do artefato ONNX apresentam interpretações conflitantes. A decisão exige paridade numérica entre o checkpoint PyTorch e o ONNX, com o mesmo tensor de entrada. A escala, a ordem de canais, a interpolação e a semântica da saída também precisam ser verificadas como um contrato único; não ajustar limiares ou índices com base em uma captura isolada.
+A paridade numérica entre o checkpoint PyTorch e o ONNX foi aprovada: o artefato retorna logits equivalentes (erro máximo `3.814697265625e-06`) e o índice 1 é a classe real segundo o upstream. O relatório está em `docs/reports/PAD_PARITY_2026-12-17.md`. A caixa MediaPipe ainda difere do RetinaFace da referência e será avaliada com imagens reais na Fase 2.
 
 A janela de oito amostras e o critério de seis votos são heurísticas experimentais. Scores não são probabilidades calibradas e não liberam registro de ponto.
 
