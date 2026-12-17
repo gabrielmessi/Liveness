@@ -14,7 +14,7 @@ export const PAD_MODELS = [
   {
     id: "MiniFASNet-V1SE",
     cropScale: 4.0,
-    url: "https://github.com/yakhyo/face-anti-spoofing/releases/download/weights/MiniFASNetV1SE.onnx",
+    url: "/models/minifasnet-v1se.onnx",
     sha256: "ebab7f90c7833fbccd46d3a555410e78d969db5438e169b6524be444862b3676",
     bytes: 1742335
   }
