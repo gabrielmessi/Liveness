@@ -191,7 +191,7 @@ function stop() {
   setText("onnxState","Não carregado");setText("padState","Modelo não conectado");
   setText("padVerdict","Aguardando câmera");setText("padScore","—");setText("padFrames","0/0 amostras");
   setText("padContract","—");setText("padClasses","—");setText("padCrop","—");
-  setText("padRaw","—");setText("padInputStats","—");setText("padOutputShape","—");
+  setText("padRaw","—");setText("padInputStats","—");setText("padOutputShape","—");setText("padOutputKind","—");
   const preview = $("padPreview");
   preview?.getContext("2d")?.clearRect(0, 0, preview.width, preview.height);
   setMessage("A câmera será iniciada somente após sua autorização.");
