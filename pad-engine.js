@@ -1,0 +1,89 @@
+import { loadOnnxRuntime } from "./onnx-adapter.js";
+import { createPadTensor } from "./pad-preprocessor.js";
+
+// Commit imutável do modelo; SHA-256 validado antes de abrir no ONNX Runtime.
+export const PAD_MODEL_URL = "https://huggingface.co/garciafido/minifasnet-v2-anti-spoofing-onnx/resolve/d29c87568ca9b5662da803b10f217c4db20b142b/minifasnet_v2.onnx";
+export const PAD_MODEL_SHA256 = "d7b3cd9ba8a7ceb13baa8c4720902e27ca3112eff52f926c08804af6b6eecc7b";
+const LIVE_CLASS_INDEX = 1; // Convenção confirmada pelo test.py oficial da Minivision.
+const WINDOW_SIZE = 8;
+const MIN_LIVE_VOTES = 6;
+
+function hex(buffer) {
+  return [...new Uint8Array(buffer)].map(v => v.toString(16).padStart(2, "0")).join("");
+}
+function softmax(values) {
+  const max = Math.max(...values);
+  const exps = values.map(v => Math.exp(v - max));
+  const sum = exps.reduce((a, b) => a + b, 0);
+  if (!Number.isFinite(sum) || sum <= 0) throw new Error("Saída inválida do modelo PAD.");
+  return exps.map(v => v / sum);
+}
+
+export class PadEngine {
+  constructor() { this.session = null; this.ort = null; this.history = []; }
+  async initialize(onStatus = () => {}) {
+    onStatus("Baixando MiniFASNet-V2…");
+    const response = await fetch(PAD_MODEL_URL, { mode: "cors", cache: "force-cache" });
+    if (!response.ok) throw new Error("Não foi possível baixar o modelo PAD (" + response.status + ").");
+    const modelBytes = await response.arrayBuffer();
+    if (modelBytes.byteLength !== 1744116) throw new Error("Tamanho do modelo inesperado; carregamento bloqueado.");
+    const digest = hex(await crypto.subtle.digest("SHA-256", modelBytes));
+    if (digest !== PAD_MODEL_SHA256) throw new Error("SHA-256 do modelo não confere; carregamento bloqueado.");
+
+    onStatus("Inicializando ONNX Runtime…");
+    this.ort = await loadOnnxRuntime();
+    this.session = await this.ort.InferenceSession.create(modelBytes, {
+      executionProviders: ["wasm"],
+      graphOptimizationLevel: "all"
+    });
+    if (!this.session.inputNames?.length || !this.session.outputNames?.length) {
+      throw new Error("Contrato de entrada/saída ONNX inválido.");
+    }
+    onStatus("MiniFASNet-V2 carregado e verificado");
+    return {
+      input: this.session.inputNames[0],
+      output: this.session.outputNames[0]
+    };
+  }
+
+  async analyze(video, landmarks) {
+    if (!this.session) throw new Error("Modelo PAD ainda não foi inicializado.");
+    const prepared = createPadTensor(video, landmarks);
+    const inputName = this.session.inputNames[0];
+    const outputName = this.session.outputNames[0];
+    const tensor = new this.ort.Tensor("float32", prepared.data, [1, 3, 80, 80]);
+    const result = await this.session.run({ [inputName]: tensor });
+    const output = result[outputName]?.data;
+    if (!output || output.length !== 3 || [...output].some(v => !Number.isFinite(v))) {
+      throw new Error("O modelo retornou uma saída inválida.");
+    }
+    const probabilities = softmax([...output]);
+    const predictedClass = probabilities.indexOf(Math.max(...probabilities));
+    const liveScore = probabilities[LIVE_CLASS_INDEX];
+    const frameLive = predictedClass === LIVE_CLASS_INDEX;
+    this.history.push({ live: frameLive, score: liveScore });
+    if (this.history.length > WINDOW_SIZE) this.history.shift();
+
+    const votes = this.history.filter(item => item.live).length;
+    const meanLiveScore = this.history.reduce((sum, item) => sum + item.score, 0) / this.history.length;
+    let verdict = "inconclusivo";
+    if (this.history.length === WINDOW_SIZE) {
+      verdict = votes >= MIN_LIVE_VOTES ? "aparencia-real-provavel" : "possivel-ataque";
+    }
+    return {
+      verdict,
+      liveScore: meanLiveScore,
+      frameLive,
+      votes,
+      samples: this.history.length,
+      probabilities,
+      crop: prepared.crop
+    };
+  }
+  reset() { this.history = []; }
+  dispose() {
+    this.reset();
+    if (this.session) this.session.release();
+    this.session = null;
+  }
+}
