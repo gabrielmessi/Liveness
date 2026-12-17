@@ -6,7 +6,7 @@
 
 ## Resultado
 
-<badge color="success">Paridade numérica aprovada</badge>
+**RESULTADO: APROVADO**
 
 - Checkpoint PyTorch SHA-256: `a5eb02e1843f19b5386b953cc4c9f011c3f985d0ee2bb9819eea9a142099bec0`
 - ONNX SHA-256: `d7b3cd9ba8a7ceb13baa8c4720902e27ca3112eff52f926c08804af6b6eecc7b`
