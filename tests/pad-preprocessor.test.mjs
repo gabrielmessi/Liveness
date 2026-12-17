@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const source = fs.readFileSync(new URL("../pad-preprocessor.js", import.meta.url), "utf8");
-const { calculatePadCrop, calculateYakhyoPadCrop, rgbaToBgrTensor } = await import(
+const { calculatePadCrop, calculateYakhyoPadCrop, calculateLandmarkBounds, rgbaToBgrTensor } = await import(
   "data:text/javascript;base64," + Buffer.from(source).toString("base64")
 );
 
@@ -86,4 +86,22 @@ test("tensor MiniFASNet-V1SE preserva pixels BGR em [0,255]", () => {
   const rgba = new Uint8ClampedArray([10, 20, 30, 255]);
   const tensor = rgbaToBgrTensor(rgba, 1);
   assert.deepEqual([...tensor], [30, 20, 10]);
+});
+
+
+test("caixa facial derivada dos landmarks é calculada em pixels do frame", () => {
+  const landmarks = [
+    { x: 0.25, y: 0.20 },
+    { x: 0.75, y: 0.80 },
+    { x: 0.50, y: 0.45 },
+  ];
+  assert.deepEqual(calculateLandmarkBounds(landmarks, 1280, 720), {
+    x: 320, y: 144, width: 640, height: 432
+  });
+});
+
+test("caixa facial rejeita landmarks e dimensões inválidas", () => {
+  assert.throws(() => calculateLandmarkBounds([], 1280, 720));
+  assert.throws(() => calculateLandmarkBounds([{ x: NaN, y: 0.5 }], 1280, 720));
+  assert.throws(() => calculateLandmarkBounds([{ x: 0.5, y: 0.5 }], 0, 720));
 });
