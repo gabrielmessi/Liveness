@@ -38,3 +38,17 @@ A escala [0,1] não deve ser apontada como culpada sem paridade; ela está alinh
 ## Limites deste diagnóstico
 
 Esta auditoria é leitura estática de código e comparação com a implementação de referência. Não executou o modelo PyTorch, não mediu diferenças ONNX/PyTorch, não testou câmera real e não mediu APCER/BPCER. Nenhuma correção de índice, limiar ou arquitetura é declarada concluída.
+
+
+## Trabalho adicional realizado
+
+- Extraída a conversão RGBA → BGR float32 NCHW [0,1] para função testável isoladamente.
+- Criado `tests/pad-preprocessor.test.mjs`: cinco testes passaram localmente, incluindo 500 caixas determinísticas comparadas com transcrição independente de `CropImage._get_new_box`, casos de borda, validação de caixas e ordem/escala de canais.
+- Criado `tests/pad_parity.py` para baixar os artefatos fixados, verificar os SHA-256 do checkpoint e do ONNX, instanciar o modelo oficial PyTorch e comparar logits/probabilidades e argmax em três tensores determinísticos.
+- Criado workflow `.github/workflows/pad-parity.yml` para executar os testes de pré-processamento e paridade.
+
+## Bloqueio para encerrar a Fase 1
+
+O workflow de paridade ainda não foi executado. A branch de desenvolvimento é `poc/liveness-hibrido`, enquanto o GitHub Actions só registra esse workflow quando ele está disponível na branch padrão do repositório; não foi feita alteração na `main` para habilitá-lo. O ambiente de execução desta sessão também não tem acesso de rede para baixar os pesos/ONNX e não possui ONNX Runtime instalado.
+
+Consequentemente, não existe ainda resultado numérico que autorize escolher entre classe 0 e classe 1, confirmar softmax do grafo, comparar o segundo modelo ou calibrar o PAD. A Etapa 1 continua aberta até esse teste rodar e passar.
