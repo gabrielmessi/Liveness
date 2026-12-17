@@ -1,16 +1,23 @@
-// Adaptador isolado para ONNX Runtime Web.
-// O modelo MiniFASNet não é carregado nesta POC: precisamos validar o arquivo,
-// licença, tamanho de entrada, normalização e mapeamento de classes antes da inferência.
-let ortModule;
+// Carregamento isolado do ONNX Runtime Web via bundle oficial UMD.
+let ortModulePromise;
 export async function loadOnnxRuntime() {
-  if (!ortModule) {
-    ortModule = await import("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js");
-    ortModule.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+  if (!ortModulePromise) {
+    ortModulePromise = new Promise((resolve, reject) => {
+      if (globalThis.ort?.InferenceSession) { resolve(globalThis.ort); return; }
+      const script = document.createElement("script");
+      script.src = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js";
+      script.async = true;
+      script.onload = () => {
+        if (!globalThis.ort?.InferenceSession) {
+          reject(new Error("ONNX Runtime carregou sem expor a API esperada."));
+          return;
+        }
+        globalThis.ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+        resolve(globalThis.ort);
+      };
+      script.onerror = () => reject(new Error("Falha ao carregar ONNX Runtime Web."));
+      document.head.appendChild(script);
+    });
   }
-  return ortModule;
-}
-export async function createPadSession(modelUrl) {
-  if (!modelUrl) throw new Error("Informe um caminho de modelo PAD validado.");
-  const ort = await loadOnnxRuntime();
-  return ort.InferenceSession.create(modelUrl, { executionProviders: ["wasm"] });
+  return ortModulePromise;
 }
