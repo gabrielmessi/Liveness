@@ -19,11 +19,11 @@
 
 ### Fase 1 — Corrigir e validar a baseline PAD
 - [x] Criar harness reproduzível de paridade numérica PyTorch/ONNX com tensores idênticos (execução CI ainda pendente).
-- [ ] Resolver o índice e a semântica das três classes.
+- [ ] Resolver o índice e a semântica das três classes por paridade numérica.
 - [x] Confirmar documentalmente escala BGR [0,1], layout NCHW e dtype float32; validar numericamente a saída do grafo ainda pendente.
 - [ ] Comparar pré-processamento e interpolação com a referência.
 - [ ] Comparar caixa MediaPipe com detector compatível com a referência.
-- [ ] Avaliar o segundo modelo/checkpoint do pipeline original e a estratégia de fusão.
+- [ ] Executar benchmark do segundo modelo/checkpoint do pipeline original e avaliar estratégia de fusão.
 - [x] Criar testes automatizados para geometria do recorte e conversão BGR/NCHW.
 
 **Critério de saída:** mesma amostra e tensor produzem saídas equivalentes dentro de tolerância definida; mapeamento de classe documentado; pipeline de pré-processamento reproduzível. Ainda não atendido: o harness ONNX/PyTorch foi criado, mas não foi executado.
