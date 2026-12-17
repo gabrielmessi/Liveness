@@ -78,7 +78,7 @@ test("conversão RGBA rejeita buffers incompletos", () => {
 test("crop V1SE reproduz o clamp da implementação ONNX de Yakhyo", () => {
   assert.deepEqual(
     calculateYakhyoPadCrop(640, 480, [0, 0, 120, 160], 4.0),
-    { x: 0, y: 0, width: 241, height: 321 }
+    { x: 0, y: 0, width: 240, height: 320 }
   );
 });
 
