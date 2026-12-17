@@ -10,7 +10,7 @@
 - Origem dos pesos: minivision-ai/Silent-Face-Anti-Spoofing, checkpoint 2.7_80x80_MiniFASNetV2.
 - Entrada: float32 [1,3,80,80], BGR, valores [0,1].
 - Recorte: caixa facial expandida em até 2,7×, preservando proporção e ajustando limites ao frame, redimensionada para 80×80.
-- Saída: três valores; a ordem de classes está em verificação.
+- Saída: três logits float32; o índice 1 é a classe real segundo o teste oficial Minivision.
 
 ## Verificações de segurança
 
@@ -22,11 +22,15 @@ A geometria do recorte foi alinhada ao método `CropImage._get_new_box` do proje
 
 A caixa facial, porém, é calculada a partir dos landmarks do MediaPipe, enquanto a implementação original usa a caixa de um detector RetinaFace. Portanto, a geometria matemática do crop foi alinhada, mas a caixa de entrada ainda não é idêntica à referência.
 
-## Mapeamento de classes — pendente de paridade
+## Saída e mapeamento de classes — confirmados por paridade
 
-O `test.py` oficial da Minivision considera `argmax == 1` como rosto real. A model card publicada junto ao ONNX descreve a saída na ordem `[live, print-attack, replay-attack]`, o que implicaria índice 0 para live. Essas duas descrições são conflitantes.
+O ONNX **retorna logits**, não probabilidades softmax. O teste reproduzível executou o checkpoint PyTorch e o ONNX com os mesmos três tensores determinísticos. A maior diferença absoluta foi `3.814697265625e-06`, abaixo da tolerância `1e-4`, e o argmax coincidiu nas três fixtures.
 
-A implementação mantém índice 1 apenas como convenção provisória do código upstream e agora exibe as três pontuações individualmente. **Não se deve concluir que a classificação esteja correta até comparar, para a mesma imagem e o mesmo tensor pré-processado, as saídas do checkpoint PyTorch original e deste ONNX.** A conversão declara pesos bit-equivalentes, mas essa declaração não substitui o teste numérico de paridade.
+O teste oficial Minivision declara `argmax == 1` como rosto real. Como o ONNX reproduz numericamente os logits do PyTorch, o mapeamento correto deste artefato é **classe 1 = real**; classes 0 e 2 são classes de ataque no contrato upstream. A descrição de ordem `[live, print-attack, replay-attack]` publicada na model card ONNX é inconsistente com o modelo original e com a paridade observada.
+
+O adaptador aplica softmax uma única vez, após receber os logits. O motor já utiliza o índice 1 confirmado, mas os scores permanecem não calibrados e a classificação é apenas experimental.
+
+Relatório reproduzível: [docs/reports/PAD_PARITY_2026-12-17.md](docs/reports/PAD_PARITY_2026-12-17.md). Workflow: [GitHub Actions #9](https://github.com/gabrielmessi/Liveness/actions/runs/50092980781).
 
 ## Limitações
 
