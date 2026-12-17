@@ -66,10 +66,24 @@ function drawLandmarks(result) {
 }
 function updatePadUI(result) {
   const labels = ["Classe 0", "Classe 1", "Classe 2"];
-  setText("padState", result.verdict === "classe-1-predominante" ? "Classe 1 predominante (experimental)" :
-    result.verdict === "classes-0-2-predominantes" ? "Classes 0/2 predominantes (experimental)" : "Coletando amostras");
-  setText("padVerdict", result.verdict === "classe-1-predominante" ? "Classe 1 predominante — sinal compatível com real" :
-    result.verdict === "classes-0-2-predominantes" ? "Classes 0/2 predominantes — sinal diferente de real" : "Inconclusivo — sem predominância suficiente");
+  const evidenceVerdict = result.evidenceTemporal.verdict;
+  setText("padState", evidenceVerdict === "sinais-convergentes-experimentais" ? "Sinais convergentes (experimental)" :
+    evidenceVerdict === "divergencia-entre-modelos" ? "Divergência entre modelos" : "Coletando evidências");
+  setText("padVerdict", evidenceVerdict === "sinais-convergentes-experimentais"
+    ? "Os dois modelos favorecem a mesma direção — não é validação de vivacidade"
+    : evidenceVerdict === "divergencia-entre-modelos"
+      ? "Inconclusivo — os modelos apresentam evidências divergentes"
+      : "Inconclusivo — amostras insuficientes");
+  setText("padEvidenceModels", result.modelEvidence.map(item =>
+    item.id + ": log-odds " + item.logOdds.toFixed(3) + " · suporte relativo " + (item.relativeSupport * 100).toFixed(1) + "%"
+  ).join(" | "));
+  setText("padAgreement", result.evidenceTemporal.agreement === null ? "—" :
+    (result.evidenceTemporal.agreement * 100).toFixed(1) + "% de proximidade matemática (não é confiança)");
+  setText("padTemporal", result.evidenceTemporal.samples + " amostras · " +
+    "V2 mediana " + result.evidenceTemporal.models.v2.medianLogOdds.toFixed(3) +
+    " / MAD " + result.evidenceTemporal.models.v2.madLogOdds.toFixed(3) + " · " +
+    "V1SE mediana " + result.evidenceTemporal.models.v1se.medianLogOdds.toFixed(3) +
+    " / MAD " + result.evidenceTemporal.models.v1se.madLogOdds.toFixed(3));
   setText("padScore", (result.liveScore * 100).toFixed(1) + "%");
   setText("padFrames", result.votes + "/" + result.samples + " previsões da classe 1");
   setText("padClasses", result.probabilities.map((p, i) => labels[i] + ": " + (p * 100).toFixed(1) + "%").join(" · "));
@@ -129,6 +143,7 @@ async function loop() {
       setText("padScore","—");
       setText("padFrames","0/0 amostras");
       setText("padClasses","—");
+      setText("padEvidenceModels","—"); setText("padAgreement","—"); setText("padTemporal","—");
       setText("padCrop","—");
       setText("padRaw","—"); setText("padModelScores","—"); setText("padInputStats","—"); setText("padOutputShape","—");
       const preview = $("padPreview");
@@ -199,7 +214,7 @@ function stop() {
   setText("challengeResult","Não iniciado");$("challengeProgress").style.width="0%";
   setText("onnxState","Não carregado");setText("padState","Modelo não conectado");setText("padError","");
   setText("padVerdict","Aguardando câmera");setText("padScore","—");setText("padFrames","0/0 amostras");
-  setText("padContract","—");setText("padClasses","—");setText("padCrop","—");
+  setText("padContract","—");setText("padClasses","—");setText("padEvidenceModels","—");setText("padAgreement","—");setText("padTemporal","—");setText("padCrop","—");
   setText("padRaw","—");setText("padModelScores","—");setText("padInputStats","—");setText("padOutputShape","—");setText("padOutputKind","—");
   const preview = $("padPreview");
   preview?.getContext("2d")?.clearRect(0, 0, preview.width, preview.height);
