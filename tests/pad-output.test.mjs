@@ -7,22 +7,26 @@ const { interpretPadOutput } = await import(
   "data:text/javascript;base64," + Buffer.from(source).toString("base64")
 );
 
-test("mantém probabilidades ONNX sem aplicar softmax novamente", () => {
+test("interpreta os logits confirmados do ONNX e aplica softmax uma única vez", () => {
+  const result = interpretPadOutput([-3.4480865, -0.70029813, 4.14927483]);
+  assert.equal(result.outputKind, "logits");
+  assert.ok(Math.abs(result.probabilities.reduce((a, b) => a + b, 0) - 1) < 1e-12);
+  assert.equal(result.probabilities.indexOf(Math.max(...result.probabilities)), 2);
+});
+
+test("aceita probabilidades somente quando o chamador declara esse contrato", () => {
   const values = [0.1, 0.7, 0.2];
-  const result = interpretPadOutput(values);
+  const result = interpretPadOutput(values, "probabilities");
   assert.equal(result.outputKind, "probabilities");
   assert.deepEqual(result.probabilities, values);
 });
 
-test("aplica softmax a logits e retorna distribuição normalizada", () => {
-  const result = interpretPadOutput([1, 2, 3]);
-  assert.equal(result.outputKind, "logits");
-  assert.ok(Math.abs(result.probabilities.reduce((a, b) => a + b, 0) - 1) < 1e-12);
-  assert.ok(result.probabilities[2] > result.probabilities[1]);
-  assert.ok(result.probabilities[1] > result.probabilities[0]);
+test("rejeita contrato de probabilidades inconsistente", () => {
+  assert.throws(() => interpretPadOutput([0.1, 0.7, 0.7], "probabilities"));
 });
 
-test("rejeita saídas inválidas", () => {
+test("rejeita saída ou contrato inválidos", () => {
   assert.throws(() => interpretPadOutput([1, 2]));
   assert.throws(() => interpretPadOutput([1, NaN, 3]));
+  assert.throws(() => interpretPadOutput([1, 2, 3], "unknown"));
 });
