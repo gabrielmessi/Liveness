@@ -55,6 +55,7 @@
           <div class="metric"><span>Modelo PAD</span><strong id="padState">Não inicializado</strong></div>
           <p id="padError" class="muted small" role="status" aria-live="polite"></p>
           <div class="metric"><span>Classificação experimental</span><strong id="padVerdict">Aguardando câmera</strong></div>
+          <div class="attempt-actions"><button id="resetPadBtn" class="secondary" disabled>Reiniciar tentativa / zerar janela</button></div>
           <div class="metric"><span>Média softmax da classe 1 — diagnóstico (não calibrado)</span><strong id="padScore">—</strong></div>
           <div class="metric"><span>Votos da classe 1 na média antiga (diagnóstico)</span><strong id="padFrames">0/0 amostras</strong></div>
           <p class="muted small">Pontuações de saída: <span id="padClasses">—</span></p>
@@ -64,9 +65,14 @@
           <div class="pad-diagnostics">
             <p class="eyebrow">NOVA VALIDAÇÃO MATEMÁTICA (EXPERIMENTAL)</p>
             <p class="muted small">Evidência por modelo: E = logit(C1) − logsumexp(logit(C0), logit(C2)). O suporte relativo é uma transformação matemática dessa evidência, não uma probabilidade calibrada.</p>
+            <p class="eyebrow">ÚLTIMO FRAME</p>
+            <p class="muted small">Identificação: <span id="padLastFrame">—</span></p>
             <p class="muted small">Evidências individuais: <span id="padEvidenceModels">—</span></p>
+            <p class="eyebrow">JANELA TEMPORAL — ATÉ 8 AMOSTRAS</p>
             <p class="muted small">Concordância: <span id="padAgreement">—</span></p>
-            <p class="muted small">Estabilidade temporal (mediana / MAD): <span id="padTemporal">—</span></p>
+            <p class="muted small">Mediana / MAD: <span id="padTemporal">—</span></p>
+            <p class="muted small">Amostras individuais (frame, horário, evidência e geometria de cada crop):</p>
+            <pre id="padSampleHistory" class="sample-history">—</pre>
             <p class="eyebrow">DIAGNÓSTICO LOCAL DO MODELO</p>
             <canvas id="padPreview" width="80" height="80" aria-label="Prévia do recorte 80 por 80 enviado ao modelo"></canvas>
             <p class="muted small">Saídas brutas ONNX: <span id="padRaw">—</span></p>
