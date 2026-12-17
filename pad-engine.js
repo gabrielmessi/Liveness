@@ -65,16 +65,19 @@ export class PadEngine {
     if (this.history.length > WINDOW_SIZE) this.history.shift();
 
     const votes = this.history.filter(item => item.live).length;
+    const spoofVotes = this.history.length - votes;
     const meanLiveScore = this.history.reduce((sum, item) => sum + item.score, 0) / this.history.length;
     let verdict = "inconclusivo";
     if (this.history.length === WINDOW_SIZE) {
-      verdict = votes >= MIN_LIVE_VOTES ? "aparencia-real-provavel" : "possivel-ataque";
+      if (votes >= MIN_LIVE_VOTES) verdict = "aparencia-real-provavel";
+      else if (spoofVotes >= MIN_LIVE_VOTES) verdict = "possivel-ataque";
     }
     return {
       verdict,
       liveScore: meanLiveScore,
       frameLive,
       votes,
+      spoofVotes,
       samples: this.history.length,
       probabilities,
       crop: prepared.crop
