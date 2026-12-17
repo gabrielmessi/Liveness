@@ -54,7 +54,9 @@ Calcular APCER e BPCER em conjunto de teste separado do conjunto de calibração
 - [x] Escala BGR float32 [0,1] compatível com a documentação do `ToTensor` upstream e com a model card ONNX.
 - [x] Exibição das três pontuações e dimensões do recorte.
 - [x] Diagnóstico local do recorte 80×80, estatísticas do tensor e saídas brutas ONNX.
-- [ ] Paridade numérica ONNX/PyTorch.
+- [x] Testes automatizados: 500 caixas determinísticas comparadas com a geometria upstream, cenários de borda, caixas inválidas e conversão RGBA→BGR/NCHW (5/5 passaram localmente).
+- [x] Harness reproduzível PyTorch/ONNX e workflow CI adicionados; execução do workflow ainda pendente.
+- [ ] Paridade numérica ONNX/PyTorch (harness criado, execução pendente).
 - [ ] Confirmar semântica da saída ONNX e evitar softmax duplicado.
 - [ ] Resolver mapeamento das classes por paridade.
 - [ ] Comparar caixa MediaPipe com RetinaFace.
