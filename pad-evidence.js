@@ -1,6 +1,7 @@
 // Indicadores matemáticos descritivos para logits PAD. Não são probabilidades calibradas.
 const LIVE_INDEX = 1;
 const NON_LIVE = [0, 2];
+const EVIDENCE_WINDOW_SIZE = 8;
 
 function logSumExp(values) {
   const max = Math.max(...values);
@@ -44,6 +45,7 @@ export function summarizeEvidenceWindow(history) {
   const meanDifference = supportV2.reduce((sum, value, i) => sum + Math.abs(value - supportV1SE[i]), 0) / history.length;
   const agreement = 1 - meanDifference;
   const sameDirection = models.v2.direction === models.v1se.direction && models.v2.direction !== "neutro";
-  const verdict = sameDirection ? "sinais-convergentes-experimentais" : "divergencia-entre-modelos";
+  const verdict = history.length < EVIDENCE_WINDOW_SIZE ? "coletando-amostras" :
+    sameDirection ? "sinais-convergentes-experimentais" : "divergencia-entre-modelos";
   return { samples: history.length, models, agreement, meanDifference, verdict };
 }
