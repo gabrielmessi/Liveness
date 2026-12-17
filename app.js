@@ -94,6 +94,19 @@ function updatePadUI(result) {
     item.id + ": " + item.crop.x + ", " + item.crop.y + " · " +
     item.crop.width + " × " + item.crop.height + " px"
   ).join(" | "));
+  if (result.sourceInfo && result.faceBox) {
+    const ratio = result.sourceInfo.width / result.sourceInfo.height;
+    const ratioLabel = Math.abs(ratio - 0.75) < 0.015 ? "3:4 (compatível com a referência MiniVision)" : "fora de 3:4 (referência MiniVision)";
+    setText("padFrameGeometry",
+      result.sourceInfo.width + " × " + result.sourceInfo.height + " px · proporção " +
+      ratio.toFixed(3) + " · " + ratioLabel +
+      " · caixa MediaPipe/landmarks: " +
+      result.faceBox.x.toFixed(1) + ", " + result.faceBox.y.toFixed(1) + " · " +
+      result.faceBox.width.toFixed(1) + " × " + result.faceBox.height.toFixed(1) + " px"
+    );
+  } else {
+    setText("padFrameGeometry", "—");
+  }
   setText("padRaw", result.rawOutputs.map(item => item.id + ": " + item.values.map(v => Number(v).toFixed(5)).join(" · ")).join(" | "));
   setText("padModelScores", result.modelProbabilities.map(item => item.id + ": " + item.values.map((p, i) => "C" + i + " " + (p * 100).toFixed(1) + "%").join(", ")).join(" | "));
   setText("padInputStats", modelInputs.map(item =>
@@ -153,6 +166,7 @@ async function loop() {
       setText("padClasses","—");
       setText("padEvidenceModels","—"); setText("padAgreement","—"); setText("padTemporal","—");
       setText("padCrop","—");
+      setText("padFrameGeometry","—");
       setText("padRaw","—"); setText("padModelScores","—"); setText("padInputStats","—"); setText("padOutputShape","—");
       const preview = $("padPreview");
       preview?.getContext("2d")?.clearRect(0, 0, preview.width, preview.height);
@@ -222,7 +236,7 @@ function stop() {
   setText("challengeResult","Não iniciado");$("challengeProgress").style.width="0%";
   setText("onnxState","Não carregado");setText("padState","Modelo não conectado");setText("padError","");
   setText("padVerdict","Aguardando câmera");setText("padScore","—");setText("padFrames","0/0 amostras");
-  setText("padContract","—");setText("padClasses","—");setText("padEvidenceModels","—");setText("padAgreement","—");setText("padTemporal","—");setText("padCrop","—");
+  setText("padContract","—");setText("padClasses","—");setText("padEvidenceModels","—");setText("padAgreement","—");setText("padTemporal","—");setText("padCrop","—");setText("padFrameGeometry","—");
   setText("padRaw","—");setText("padModelScores","—");setText("padInputStats","—");setText("padOutputShape","—");setText("padOutputKind","—");
   const preview = $("padPreview");
   preview?.getContext("2d")?.clearRect(0, 0, preview.width, preview.height);
