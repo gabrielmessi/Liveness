@@ -59,6 +59,13 @@
           <p class="muted small">Pontuações de saída: <span id="padClasses">—</span></p>
           <p class="muted small">Recorte enviado ao modelo: <span id="padCrop">—</span></p>
           <p class="muted small">Contrato ONNX: <span id="padContract">—</span></p>
+          <div class="pad-diagnostics">
+            <p class="eyebrow">DIAGNÓSTICO LOCAL DO MODELO</p>
+            <canvas id="padPreview" width="80" height="80" aria-label="Prévia do recorte 80 por 80 enviado ao modelo"></canvas>
+            <p class="muted small">Saída bruta ONNX: <span id="padRaw">—</span></p>
+            <p class="muted small">Entrada: <span id="padInputStats">—</span></p>
+            <p class="muted small">Formato da saída: <span id="padOutputShape">—</span></p>
+          </div>
           <p class="muted small">O índice 1 segue provisoriamente o teste oficial da Minivision. A ordem deste artefato ONNX ainda precisa de teste de paridade. Nenhum resultado libera ponto.</p>
         </article>
       </aside>
