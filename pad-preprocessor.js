@@ -73,5 +73,19 @@ export function createPadTensor(video, landmarks) {
     tensor[plane + i] = rgba[j + 1] / 255;
     tensor[2 * plane + i] = rgba[j] / 255;
   }
-  return { data: tensor, crop };
+  // Diagnóstico local: estatísticas do tensor e canvas do recorte exato enviado ao ONNX.
+  let min = Infinity, max = -Infinity, sum = 0;
+  for (let i = 0; i < tensor.length; i++) {
+    const value = tensor[i];
+    if (value < min) min = value;
+    if (value > max) max = value;
+    sum += value;
+  }
+  const inputStats = {
+    min, max, mean: sum / tensor.length,
+    shape: [1, 3, INPUT_SIZE, INPUT_SIZE],
+    layout: "BGR/NCHW",
+    range: "[0,1]"
+  };
+  return { data: tensor, crop, previewCanvas: canvas, inputStats };
 }
