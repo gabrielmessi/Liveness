@@ -29,8 +29,10 @@
 **Critério de saída atingido:** checkpoint e ONNX com hashes fixados; diferença máxima de `3.814697265625e-06` (tolerância `1e-4`) em três tensores; argmax coincidente; classe 1 confirmada como real; saída identificada como logits; pré-processamento BGR/NCHW [0,1] e geometria do crop cobertos por testes (8/8). A caixa MediaPipe versus RetinaFace e a interpolação precisam de avaliação com imagens reais e foram transferidas para a Fase 2, pois dependem de dados/capturas representativas. A variante V1SE será avaliada como melhoria posterior, sem bloquear a baseline individual.
 
 ### Fase 2 — Foto e replay
-- [ ] Montar protocolo consentido para foto impressa, foto em tela e replay.
+- [x] Definir protocolo consentido e matriz inicial em `docs/PHASE2_PROTOCOL.md`.
+- [ ] Executar piloto consentido com pessoas adultas, foto impressa, foto em tela e replay.
 - [ ] Variar telas, brilho, distância, ângulo, resolução e iluminação.
+- [ ] Comparar caixa MediaPipe/RetinaFace e redimensionamento Canvas/OpenCV com capturas consentidas.
 - [ ] Medir APCER por família e BPCER em conjunto genuíno separado.
 - [ ] Avaliar generalização entre pessoas, sessões e dispositivos.
 
@@ -82,4 +84,4 @@ A meta de projeto inicial documentada em `TARGET_96.md` é APCER ≤ 4% por fam�
 
 ## Estado atual
 
-A POC permanece experimental. A prioridade imediata é concluir a Fase 1; não iniciar integração operacional enquanto a paridade, o mapeamento das classes e a baseline de falsos positivos não estiverem resolvidos.
+A Fase 1 (paridade numérica e contrato do MiniFASNet-V2) está concluída. A Fase 2 foi iniciada com o protocolo consentido documentado em `docs/PHASE2_PROTOCOL.md`; a coleta e a medição de desempenho ainda não começaram. A POC permanece experimental e isolada. Não integrar com Admin, Portaria ou Supabase nem liberar uso operacional nesta etapa.
