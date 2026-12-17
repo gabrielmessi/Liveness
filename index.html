@@ -54,7 +54,7 @@
           <div class="metric"><span>ONNX Runtime Web</span><strong id="onnxState">Não carregado</strong></div>
           <div class="metric"><span>Modelo PAD</span><strong id="padState">Não inicializado</strong></div>
           <div class="metric"><span>Resultado temporal</span><strong id="padVerdict">Aguardando câmera</strong></div>
-          <div class="metric"><span>Score provisório classe 1</span><strong id="padScore">—</strong></div>
+          <div class="metric"><span>Score provisório classe 1 (não validado)</span><strong id="padScore">—</strong></div>
           <div class="metric"><span>Votos provisórios classe 1</span><strong id="padFrames">0/0 amostras</strong></div>
           <p class="muted small">Pontuações de saída: <span id="padClasses">—</span></p>
           <p class="muted small">Recorte enviado ao modelo: <span id="padCrop">—</span></p>
@@ -64,9 +64,9 @@
             <canvas id="padPreview" width="80" height="80" aria-label="Prévia do recorte 80 por 80 enviado ao modelo"></canvas>
             <p class="muted small">Saída bruta ONNX: <span id="padRaw">—</span></p>
             <p class="muted small">Entrada: <span id="padInputStats">—</span></p>
-            <p class="muted small">Formato da saída: <span id="padOutputShape">—</span></p>
+            <p class="muted small">Formato da saída: <span id="padOutputShape">—</span></p>\n            <p class="muted small">Interpretação da saída: <span id="padOutputKind">—</span></p>
           </div>
-          <p class="muted small">O índice 1 segue provisoriamente o teste oficial da Minivision. A ordem deste artefato ONNX ainda precisa de teste de paridade. Nenhum resultado libera ponto.</p>
+          <p class="muted small">O índice de classe real ainda não foi confirmado por paridade numérica. Até lá, a POC exibe os sinais, mas mantém toda tentativa inconclusiva. Nenhum resultado libera ou rejeita ponto.</p>
         </article>
       </aside>
     </section>
