@@ -70,6 +70,9 @@ def main() -> int:
         img_channel=3,
     )
     state = torch.load(PTH, map_location="cpu", weights_only=True)
+    # The official upstream loader strips DataParallel's "module." prefix.
+    if state and all(key.startswith("module.") for key in state):
+        state = {key[7:]: value for key, value in state.items()}
     model.load_state_dict(state, strict=True)
     model.eval()
 
