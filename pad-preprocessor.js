@@ -2,7 +2,7 @@
 const INPUT_SIZE = 80;
 const DEFAULT_CROP_SCALE = 2.7;
 
-export function rgbaToBgrTensor(rgba) {
+export function rgbaToBgrTensor(rgba, pixelScale = 1 / 255) {
   if (!rgba || rgba.length === 0 || rgba.length % 4 !== 0) {
     throw new Error("Buffer RGBA inválido para conversão PAD.");
   }
@@ -10,9 +10,9 @@ export function rgbaToBgrTensor(rgba) {
   const tensor = new Float32Array(3 * plane);
   for (let i = 0; i < plane; i++) {
     const j = i * 4;
-    tensor[i] = rgba[j + 2] / 255;
-    tensor[plane + i] = rgba[j + 1] / 255;
-    tensor[2 * plane + i] = rgba[j] / 255;
+    tensor[i] = rgba[j + 2] * pixelScale;
+    tensor[plane + i] = rgba[j + 1] * pixelScale;
+    tensor[2 * plane + i] = rgba[j] * pixelScale;
   }
   return tensor;
 }
@@ -46,7 +46,23 @@ export function calculatePadCrop(frameW, frameH, bbox, cropScale = DEFAULT_CROP_
   return { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
 }
 
-export function createPadTensor(video, landmarks, cropScale = DEFAULT_CROP_SCALE) {
+export function calculateYakhyoPadCrop(frameW, frameH, bbox, cropScale = DEFAULT_CROP_SCALE) {
+  const [x, y, boxW, boxH] = bbox;
+  if (![frameW, frameH, x, y, boxW, boxH, cropScale].every(Number.isFinite) ||
+      frameW < 2 || frameH < 2 || boxW < 12 || boxH < 12 || cropScale <= 0) {
+    throw new Error("Caixa facial ou escala inválida para análise PAD.");
+  }
+  const scale = Math.min((frameH - 1) / boxH, (frameW - 1) / boxW, cropScale);
+  const width = boxW * scale, height = boxH * scale;
+  const centerX = x + boxW / 2, centerY = y + boxH / 2;
+  const left = Math.max(0, Math.trunc(centerX - width / 2));
+  const top = Math.max(0, Math.trunc(centerY - height / 2));
+  const right = Math.min(frameW - 1, Math.trunc(centerX + width / 2));
+  const bottom = Math.min(frameH - 1, Math.trunc(centerY + height / 2));
+  return { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+}
+
+export function createPadTensor(video, landmarks, cropScale = DEFAULT_CROP_SCALE, options = {}) {
   if (!video || !landmarks?.length || video.videoWidth < 1 || video.videoHeight < 1) {
     throw new Error("Frame ou landmarks indisponíveis.");
   }
@@ -58,7 +74,8 @@ export function createPadTensor(video, landmarks, cropScale = DEFAULT_CROP_SCALE
   const faceWidth = right - left, faceHeight = bottom - top;
   if (faceWidth < 12 || faceHeight < 12) throw new Error("Rosto pequeno demais para análise PAD.");
 
-  const crop = calculatePadCrop(video.videoWidth, video.videoHeight,
+  const cropFn = options.cropMode === "yakhyo" ? calculateYakhyoPadCrop : calculatePadCrop;
+  const crop = cropFn(video.videoWidth, video.videoHeight,
     [left, top, faceWidth, faceHeight], cropScale);
 
   const canvas = document.createElement("canvas");
@@ -68,7 +85,8 @@ export function createPadTensor(video, landmarks, cropScale = DEFAULT_CROP_SCALE
   if (!context) throw new Error("Não foi possível criar o canvas de pré-processamento.");
   context.drawImage(video, crop.x, crop.y, crop.width, crop.height, 0, 0, INPUT_SIZE, INPUT_SIZE);
   const rgba = context.getImageData(0, 0, INPUT_SIZE, INPUT_SIZE).data;
-  const tensor = rgbaToBgrTensor(rgba);
+  const pixelScale = options.inputRange === "0-255" ? 1 : 1 / 255;
+  const tensor = rgbaToBgrTensor(rgba, pixelScale);
 
   let min = Infinity, max = -Infinity, sum = 0;
   for (let i = 0; i < tensor.length; i++) {
@@ -81,7 +99,7 @@ export function createPadTensor(video, landmarks, cropScale = DEFAULT_CROP_SCALE
     min, max, mean: sum / tensor.length,
     shape: [1, 3, INPUT_SIZE, INPUT_SIZE],
     layout: "BGR/NCHW",
-    range: "[0,1]"
+    range: options.inputRange === "0-255" ? "[0,255]" : "[0,1]"
   };
   return { data: tensor, crop, previewCanvas: canvas, inputStats };
 }
