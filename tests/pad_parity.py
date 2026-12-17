@@ -21,11 +21,17 @@ WORK.mkdir(exist_ok=True)
 UPSTREAM = WORK / "Silent-Face-Anti-Spoofing"
 PTH = WORK / "2.7_80x80_MiniFASNetV2.pth"
 ONNX = WORK / "minifasnet_v2.onnx"
+PTH_V1SE = WORK / "MiniFASNetV1SE.pth"
+ONNX_V1SE = WORK / "MiniFASNetV1SE.onnx"
 
 PTH_URL = "https://raw.githubusercontent.com/minivision-ai/Silent-Face-Anti-Spoofing/master/resources/anti_spoof_models/2.7_80x80_MiniFASNetV2.pth"
 ONNX_URL = "https://huggingface.co/garciafido/minifasnet-v2-anti-spoofing-onnx/resolve/d29c87568ca9b5662da803b10f217c4db20b142b/minifasnet_v2.onnx"
 PTH_SHA256 = "a5eb02e1843f19b5386b953cc4c9f011c3f985d0ee2bb9819eea9a142099bec0"
 ONNX_SHA256 = "d7b3cd9ba8a7ceb13baa8c4720902e27ca3112eff52f926c08804af6b6eecc7b"
+PTH_V1SE_URL = "https://github.com/yakhyo/face-anti-spoofing/releases/download/weights/MiniFASNetV1SE.pth"
+ONNX_V1SE_URL = "https://github.com/yakhyo/face-anti-spoofing/releases/download/weights/MiniFASNetV1SE.onnx"
+PTH_V1SE_SHA256 = "db63bfb95078dd710c6261dee6b8b790f83644bdc784b79a803f50463dee3df8"
+ONNX_V1SE_SHA256 = "ebab7f90c7833fbccd46d3a555410e78d969db5438e169b6524be444862b3676"
 
 
 def download(url: str, destination: Path) -> None:
@@ -50,9 +56,17 @@ def main() -> int:
         )
     download(PTH_URL, PTH)
     download(ONNX_URL, ONNX)
+    download(PTH_V1SE_URL, PTH_V1SE)
+    download(ONNX_V1SE_URL, ONNX_V1SE)
 
     actual_pth_hash = sha256(PTH)
     actual_onnx_hash = sha256(ONNX)
+    actual_v1se_pth_hash = sha256(PTH_V1SE)
+    actual_v1se_onnx_hash = sha256(ONNX_V1SE)
+    if actual_v1se_pth_hash != PTH_V1SE_SHA256:
+        raise RuntimeError(f"V1SE PyTorch checkpoint SHA-256 mismatch: {actual_v1se_pth_hash}")
+    if actual_v1se_onnx_hash != ONNX_V1SE_SHA256:
+        raise RuntimeError(f"V1SE ONNX SHA-256 mismatch: {actual_v1se_onnx_hash}")
     if actual_pth_hash != PTH_SHA256:
         raise RuntimeError(f"PyTorch checkpoint SHA-256 mismatch: {actual_pth_hash}")
     if actual_onnx_hash != ONNX_SHA256:
@@ -62,7 +76,7 @@ def main() -> int:
     if "if label == 1:" not in upstream_test_source:
         raise RuntimeError("Could not verify the upstream real-face class index.")
     sys.path.insert(0, str(UPSTREAM))
-    from src.model_lib.MiniFASNet import MiniFASNetV2
+    from src.model_lib.MiniFASNet import MiniFASNetV1SE, MiniFASNetV2
 
     # Values taken from the ONNX artifact's provenance/model card.
     model = MiniFASNetV2(
@@ -84,6 +98,22 @@ def main() -> int:
     session = ort.InferenceSession(str(ONNX), providers=["CPUExecutionProvider"])
     input_name = session.get_inputs()[0].name
     output_name = session.get_outputs()[0].name
+
+    v1se_model = MiniFASNetV1SE(
+        embedding_size=128,
+        conv6_kernel=(5, 5),
+        drop_p=0.75,
+        num_classes=3,
+        img_channel=3,
+    )
+    v1se_state = torch.load(PTH_V1SE, map_location="cpu", weights_only=True)
+    if v1se_state and all(key.startswith("module.") for key in v1se_state):
+        v1se_state = {key[7:]: value for key, value in v1se_state.items()}
+    v1se_model.load_state_dict(v1se_state, strict=True)
+    v1se_model.eval()
+    v1se_session = ort.InferenceSession(str(ONNX_V1SE), providers=["CPUExecutionProvider"])
+    v1se_input_name = v1se_session.get_inputs()[0].name
+    v1se_output_name = v1se_session.get_outputs()[0].name
 
     fixtures = {
         "zeros": np.zeros((1, 3, 80, 80), dtype=np.float32),
@@ -125,9 +155,29 @@ def main() -> int:
             "onnx_output_sum": float(np.sum(onnx_output)),
         })
 
+    v1se_comparisons = []
+    v1se_max_abs = 0.0
+    for name, tensor in fixtures.items():
+        with torch.no_grad():
+            torch_logits = v1se_model(torch.from_numpy(tensor)).cpu().numpy()
+        onnx_output = np.asarray(v1se_session.run([v1se_output_name], {v1se_input_name: tensor})[0])
+        if onnx_output.shape != (1, 3):
+            raise RuntimeError(f"Unexpected V1SE ONNX output shape: {onnx_output.shape}")
+        error = float(np.max(np.abs(onnx_output - torch_logits)))
+        v1se_max_abs = max(v1se_max_abs, error)
+        v1se_comparisons.append({
+            "fixture": name,
+            "torch_logits": torch_logits[0].astype(float).tolist(),
+            "onnx_output": onnx_output[0].astype(float).tolist(),
+            "max_abs_error": error,
+            "argmax_matches": int(np.argmax(torch_logits)) == int(np.argmax(onnx_output)),
+        })
+
     report = {
         "checkpoint_sha256": actual_pth_hash,
         "onnx_sha256": actual_onnx_hash,
+        "v1se_checkpoint_sha256": actual_v1se_pth_hash,
+        "v1se_onnx_sha256": actual_v1se_onnx_hash,
         "torch_version": torch.__version__,
         "onnxruntime_version": ort.__version__,
         "onnx_graph_tail_ops": graph_output_nodes,
@@ -135,6 +185,8 @@ def main() -> int:
         "class_convention": "Minivision upstream test.py declares class index 1 as real",
         "fixtures": comparisons,
         "max_selected_abs_error": max_abs,
+        "v1se_fixtures": v1se_comparisons,
+        "v1se_max_abs_error": v1se_max_abs,
         "tolerance": 0.0001,
     }
     output = ROOT / "PAD_PARITY_REPORT.json"
@@ -145,6 +197,10 @@ def main() -> int:
         raise RuntimeError("ONNX/PyTorch class argmax mismatch.")
     if any(item["best_contract"] != "logits" for item in comparisons):
         raise RuntimeError("ONNX output contract differs from the verified PyTorch logits.")
+    if any(not item["argmax_matches"] for item in v1se_comparisons):
+        raise RuntimeError("V1SE ONNX/PyTorch class argmax mismatch.")
+    if v1se_max_abs > report["tolerance"]:
+        raise RuntimeError(f"V1SE ONNX/PyTorch numerical parity failed: max error {v1se_max_abs}")
     if max_abs > report["tolerance"]:
         raise RuntimeError(f"ONNX/PyTorch numerical parity failed: max error {max_abs}")
     return 0
