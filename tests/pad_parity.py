@@ -159,9 +159,12 @@ def main() -> int:
             "onnx_output_sum": float(np.sum(onnx_output)),
         })
 
+    # Production V1SE preprocessing follows Yakhyo's raw float32 BGR path:
+    # pixels remain in [0,255]. Do not reuse V2's [0,1] fixtures here.
+    v1se_fixtures = {name: tensor * 255.0 for name, tensor in fixtures.items()}
     v1se_comparisons = []
     v1se_max_abs = 0.0
-    for name, tensor in fixtures.items():
+    for name, tensor in v1se_fixtures.items():
         with torch.no_grad():
             torch_logits = v1se_model(torch.from_numpy(tensor)).cpu().numpy()
         onnx_output = np.asarray(v1se_session.run([v1se_output_name], {v1se_input_name: tensor})[0])
@@ -189,6 +192,7 @@ def main() -> int:
         "class_convention": "Minivision upstream test.py declares class index 1 as real",
         "fixtures": comparisons,
         "max_selected_abs_error": max_abs,
+        "v1se_input_range": "[0,255] BGR float32 NCHW (production range)",
         "v1se_fixtures": v1se_comparisons,
         "v1se_max_abs_error": v1se_max_abs,
         "tolerance": 0.0001,
