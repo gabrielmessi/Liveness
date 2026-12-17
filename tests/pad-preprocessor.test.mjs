@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const source = fs.readFileSync(new URL("../pad-preprocessor.js", import.meta.url), "utf8");
-const { calculatePadCrop, rgbaToBgrTensor } = await import(
+const { calculatePadCrop, calculateYakhyoPadCrop, rgbaToBgrTensor } = await import(
   "data:text/javascript;base64," + Buffer.from(source).toString("base64")
 );
 
@@ -73,4 +73,17 @@ test("conversão RGBA para BGR NCHW mantém escala [0,1] e canais corretos", () 
 
 test("conversão RGBA rejeita buffers incompletos", () => {
   assert.throws(() => rgbaToBgrTensor(new Uint8Array([1, 2, 3])));
+});
+
+test("crop V1SE reproduz o clamp da implementação ONNX de Yakhyo", () => {
+  assert.deepEqual(
+    calculateYakhyoPadCrop(640, 480, [0, 0, 120, 160], 4.0),
+    { x: 0, y: 0, width: 241, height: 321 }
+  );
+});
+
+test("tensor MiniFASNet-V1SE preserva pixels BGR em [0,255]", () => {
+  const rgba = new Uint8ClampedArray([10, 20, 30, 255]);
+  const tensor = rgbaToBgrTensor(rgba, 1);
+  assert.deepEqual([...tensor], [30, 20, 10]);
 });
