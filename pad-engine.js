@@ -7,6 +7,8 @@ export const PAD_MODELS = [
   {
     id: "MiniFASNet-V2",
     cropScale: 2.7,
+    cropMode: "minivision",
+    inputRange: "0-1",
     url: "https://huggingface.co/garciafido/minifasnet-v2-anti-spoofing-onnx/resolve/d29c87568ca9b5662da803b10f217c4db20b142b/minifasnet_v2.onnx",
     sha256: "d7b3cd9ba8a7ceb13baa8c4720902e27ca3112eff52f926c08804af6b6eecc7b",
     bytes: 1744116
@@ -14,6 +16,8 @@ export const PAD_MODELS = [
   {
     id: "MiniFASNet-V1SE",
     cropScale: 4.0,
+    cropMode: "yakhyo",
+    inputRange: "0-255",
     url: "/models/minifasnet-v1se.onnx",
     sha256: "ebab7f90c7833fbccd46d3a555410e78d969db5438e169b6524be444862b3676",
     bytes: 1742335
@@ -98,7 +102,7 @@ export class PadEngine {
 
     const modelResults = [];
     for (const model of this.models) {
-      const prepared = createPadTensor(video, landmarks, model.cropScale);
+      const prepared = createPadTensor(video, landmarks, model.cropScale, { cropMode: model.cropMode, inputRange: model.inputRange });
       const inputName = model.session.inputNames[0];
       const outputName = model.session.outputNames[0];
       const tensor = new this.ort.Tensor("float32", prepared.data, [1, 3, 80, 80]);
