@@ -79,7 +79,11 @@ export class PadEngine {
     return {
       verdict, liveScore: meanLiveScore, frameLive, predictedClass,
       votes, spoofVotes, samples: this.history.length,
-      probabilities, crop: prepared.crop
+      probabilities, crop: prepared.crop,
+      rawOutputs: [...output],
+      inputStats: prepared.inputStats,
+      previewCanvas: prepared.previewCanvas,
+      outputShape: [1, 3]
     };
   }
 
