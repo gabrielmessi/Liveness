@@ -1,10 +1,14 @@
 import { loadOnnxRuntime } from "./onnx-adapter.js";
 import { createPadTensor } from "./pad-preprocessor.js";
 
-// Commit imutável do modelo; SHA-256 validado antes de abrir no ONNX Runtime.
+// Artefato e revisão imutáveis; tamanho e SHA-256 são verificados antes da inferência.
 export const PAD_MODEL_URL = "https://huggingface.co/garciafido/minifasnet-v2-anti-spoofing-onnx/resolve/d29c87568ca9b5662da803b10f217c4db20b142b/minifasnet_v2.onnx";
 export const PAD_MODEL_SHA256 = "d7b3cd9ba8a7ceb13baa8c4720902e27ca3112eff52f926c08804af6b6eecc7b";
-const LIVE_CLASS_INDEX = 1; // Convenção confirmada pelo test.py oficial da Minivision.
+
+// Convenção upstream: test.py da Minivision classifica argmax == 1 como real.
+// A model card do ONNX descreve outra ordem; manter provisório até teste de paridade
+// ONNX vs checkpoint PyTorch com as mesmas imagens e o mesmo tensor de entrada.
+export const LIVE_CLASS_INDEX = 1;
 const WINDOW_SIZE = 8;
 const MIN_LIVE_VOTES = 6;
 
@@ -21,6 +25,7 @@ function softmax(values) {
 
 export class PadEngine {
   constructor() { this.session = null; this.ort = null; this.history = []; }
+
   async initialize(onStatus = () => {}) {
     onStatus("Baixando MiniFASNet-V2…");
     const response = await fetch(PAD_MODEL_URL, { mode: "cors", cache: "force-cache" });
@@ -40,10 +45,7 @@ export class PadEngine {
       throw new Error("Contrato de entrada/saída ONNX inválido.");
     }
     onStatus("MiniFASNet-V2 carregado e verificado");
-    return {
-      input: this.session.inputNames[0],
-      output: this.session.outputNames[0]
-    };
+    return { input: this.session.inputNames[0], output: this.session.outputNames[0] };
   }
 
   async analyze(video, landmarks) {
@@ -57,6 +59,7 @@ export class PadEngine {
     if (!output || output.length !== 3 || [...output].some(v => !Number.isFinite(v))) {
       throw new Error("O modelo retornou uma saída inválida.");
     }
+
     const probabilities = softmax([...output]);
     const predictedClass = probabilities.indexOf(Math.max(...probabilities));
     const liveScore = probabilities[LIVE_CLASS_INDEX];
@@ -72,18 +75,16 @@ export class PadEngine {
       if (votes >= MIN_LIVE_VOTES) verdict = "aparencia-real-provavel";
       else if (spoofVotes >= MIN_LIVE_VOTES) verdict = "possivel-ataque";
     }
+
     return {
-      verdict,
-      liveScore: meanLiveScore,
-      frameLive,
-      votes,
-      spoofVotes,
-      samples: this.history.length,
-      probabilities,
-      crop: prepared.crop
+      verdict, liveScore: meanLiveScore, frameLive, predictedClass,
+      votes, spoofVotes, samples: this.history.length,
+      probabilities, crop: prepared.crop
     };
   }
+
   reset() { this.history = []; }
+
   dispose() {
     this.reset();
     if (this.session) this.session.release();
