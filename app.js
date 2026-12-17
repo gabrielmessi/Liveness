@@ -66,8 +66,8 @@ function drawLandmarks(result) {
 }
 function updatePadUI(result) {
   const labels = ["Classe 0", "Classe 1", "Classe 2"];
-  setText("padState", result.verdict === "aparencia-real-provavel" ? "Aparência real provável" :
-    result.verdict === "possivel-ataque" ? "Possível ataque" : "Coletando amostras");
+  setText("padState", result.verdict === "aparencia-real-provavel" ? "Classe 1 predominante (provisório)" :
+    result.verdict === "possivel-ataque" ? "Classe 0/2 predominante (provisório)" : "Coletando amostras");
   setText("padVerdict", result.verdict === "aparencia-real-provavel" ? "Sinal provisório da classe 1" :
     result.verdict === "possivel-ataque" ? "Classe diferente de 1 predominante" : "Análise inconclusiva");
   setText("padScore", (result.liveScore * 100).toFixed(1) + "%");
