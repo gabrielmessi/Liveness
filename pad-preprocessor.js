@@ -4,6 +4,21 @@
 const INPUT_SIZE = 80;
 const CROP_SCALE = 2.7;
 
+export function rgbaToBgrTensor(rgba) {
+  if (!rgba || rgba.length === 0 || rgba.length % 4 !== 0) {
+    throw new Error("Buffer RGBA inválido para conversão PAD.");
+  }
+  const plane = rgba.length / 4;
+  const tensor = new Float32Array(3 * plane);
+  for (let i = 0; i < plane; i++) {
+    const j = i * 4;
+    tensor[i] = rgba[j + 2] / 255;
+    tensor[plane + i] = rgba[j + 1] / 255;
+    tensor[2 * plane + i] = rgba[j] / 255;
+  }
+  return tensor;
+}
+
 export function calculatePadCrop(frameW, frameH, bbox) {
   const [x, y, boxW, boxH] = bbox;
   if (![frameW, frameH, x, y, boxW, boxH].every(Number.isFinite) ||
@@ -65,14 +80,8 @@ export function createPadTensor(video, landmarks) {
   const rgba = context.getImageData(0, 0, INPUT_SIZE, INPUT_SIZE).data;
 
   // Equivalente ao ToTensor() do upstream: BGR HWC -> float32 NCHW em [0,1].
+  const tensor = rgbaToBgrTensor(rgba);
   const plane = INPUT_SIZE * INPUT_SIZE;
-  const tensor = new Float32Array(3 * plane);
-  for (let i = 0; i < plane; i++) {
-    const j = i * 4;
-    tensor[i] = rgba[j + 2] / 255;
-    tensor[plane + i] = rgba[j + 1] / 255;
-    tensor[2 * plane + i] = rgba[j] / 255;
-  }
   // Diagnóstico local: estatísticas do tensor e canvas do recorte exato enviado ao ONNX.
   let min = Infinity, max = -Infinity, sum = 0;
   for (let i = 0; i < tensor.length; i++) {
