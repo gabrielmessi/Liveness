@@ -35,11 +35,12 @@ async function loadVerifiedModel(ort, config, onStatus) {
   onStatus("Baixando " + config.id + "…");
   let response;
   try {
-    response = await fetch(config.url, { mode: "cors", cache: "force-cache" });
+    const modelUrl = new URL(config.url, import.meta.url).href;
+    response = await fetch(modelUrl, { mode: "cors", cache: "force-cache" });
   } catch (error) {
-    throw new Error("Falha de rede/CORS ao baixar " + config.id + " em " + config.url + ". Detalhe do navegador: " + (error?.message || String(error)));
+    throw new Error("Falha de rede/CORS ao baixar " + config.id + " em " + modelUrl + ". Detalhe do navegador: " + (error?.message || String(error)));
   }
-  if (!response.ok) throw new Error("Download de " + config.id + " retornou HTTP " + response.status + " em " + config.url);
+  if (!response.ok) throw new Error("Download de " + config.id + " retornou HTTP " + response.status + " em " + modelUrl);
   let modelBytes;
   try {
     modelBytes = await response.arrayBuffer();
