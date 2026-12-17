@@ -6,9 +6,7 @@ import { interpretPadOutput } from "./pad-output.js";
 export const PAD_MODEL_URL = "https://huggingface.co/garciafido/minifasnet-v2-anti-spoofing-onnx/resolve/d29c87568ca9b5662da803b10f217c4db20b142b/minifasnet_v2.onnx";
 export const PAD_MODEL_SHA256 = "d7b3cd9ba8a7ceb13baa8c4720902e27ca3112eff52f926c08804af6b6eecc7b";
 
-// Convenção upstream: test.py da Minivision classifica argmax == 1 como real.
-// A model card do ONNX descreve outra ordem; manter provisório até teste de paridade
-// ONNX vs checkpoint PyTorch com as mesmas imagens e o mesmo tensor de entrada.
+// Paridade numérica confirma ONNX equivalente aos logits PyTorch; upstream declara índice 1 como real.
 export const LIVE_CLASS_INDEX = 1;
 const WINDOW_SIZE = 8;
 const MIN_LIVE_VOTES = 6;
@@ -16,8 +14,8 @@ const MIN_LIVE_VOTES = 6;
 function hex(buffer) {
   return [...new Uint8Array(buffer)].map(v => v.toString(16).padStart(2, "0")).join("");
 }
-// A semântica das classes segue pendente até o teste PyTorch/ONNX.
-const CLASS_MAPPING_VERIFIED = false;
+// Mapeamento confirmado pela paridade PyTorch/ONNX registrada em docs/reports/PAD_PARITY_2026-12-17.md.
+const CLASS_MAPPING_VERIFIED = true;
 
 export class PadEngine {
   constructor() { this.session = null; this.ort = null; this.history = []; }
@@ -56,7 +54,7 @@ export class PadEngine {
       throw new Error("O modelo retornou uma saída inválida.");
     }
 
-    const interpreted = interpretPadOutput(output);
+    const interpreted = interpretPadOutput(output, "logits");
     const probabilities = interpreted.probabilities;
     const predictedClass = probabilities.indexOf(Math.max(...probabilities));
     const liveScore = probabilities[LIVE_CLASS_INDEX];
