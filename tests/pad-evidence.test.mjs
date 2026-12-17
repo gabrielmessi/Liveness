@@ -22,16 +22,21 @@ test("rejeita logits inválidos", () => {
 });
 
 test("discordância entre V2 e V1SE é explicitada, sem média compensatória", () => {
-  const result = summarizeEvidenceWindow([{ v2: -5, v1se: 7 }, { v2: -4.8, v1se: 6.9 }]);
+  const result = summarizeEvidenceWindow(Array.from({ length: 8 }, (_, i) => ({ v2: -5 + i * 0.01, v1se: 7 - i * 0.01 })));
   assert.equal(result.verdict, "divergencia-entre-modelos");
   assert.ok(result.agreement < 0.1);
 });
 
 test("mediana e MAD resumem estabilidade temporal", () => {
-  const result = summarizeEvidenceWindow([
-    { v2: 2, v1se: 3 }, { v2: 2.1, v1se: 3.1 }, { v2: 1.9, v1se: 2.9 }
-  ]);
+  const result = summarizeEvidenceWindow(Array.from({ length: 8 }, (_, i) => ({
+    v2: 2 + (i % 2 ? 0.1 : -0.1), v1se: 3 + (i % 2 ? 0.1 : -0.1)
+  })));
   assert.equal(result.verdict, "sinais-convergentes-experimentais");
   assert.ok(Math.abs(result.models.v2.medianLogOdds - 2) < 1e-10);
   assert.ok(Math.abs(result.models.v2.madLogOdds - 0.1) < 1e-10);
+});
+
+test("não apresenta convergência antes de completar oito amostras", () => {
+  const result = summarizeEvidenceWindow([{ v2: 2, v1se: 3 }]);
+  assert.equal(result.verdict, "coletando-amostras");
 });
