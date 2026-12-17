@@ -9,7 +9,7 @@ export const PAD_MODELS = [
     id: "MiniFASNet-V2",
     cropScale: 2.7,
     cropMode: "minivision",
-    inputRange: "0-1",
+    inputRange: "0-255",
     url: "https://huggingface.co/garciafido/minifasnet-v2-anti-spoofing-onnx/resolve/d29c87568ca9b5662da803b10f217c4db20b142b/minifasnet_v2.onnx",
     sha256: "d7b3cd9ba8a7ceb13baa8c4720902e27ca3112eff52f926c08804af6b6eecc7b",
     bytes: 1744116
@@ -161,7 +161,7 @@ export class PadEngine {
       modelProbabilities: modelResults.map(item => ({ id: item.id, values: item.probabilities })),
       modelEvidence: modelResults.map(item => ({ id: item.id, ...item.evidence })),
       evidenceTemporal,
-      // Diagnósticos por modelo: V2 usa BGR [0,1], V1SE usa BGR [0,255].
+      // Diagnósticos por modelo: V2 e V1SE usam BGR [0,255], conforme seus pipelines de referência.
       // Não resumir as entradas em um único indicador, pois isso oculta diferenças do pipeline.
       modelInputs: modelResults.map(item => ({
         id: item.id,
