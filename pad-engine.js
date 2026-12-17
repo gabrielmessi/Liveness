@@ -1,7 +1,7 @@
 import { loadOnnxRuntime } from "./onnx-adapter.js";
 import { createPadTensor } from "./pad-preprocessor.js";
 import { interpretPadOutput } from "./pad-output.js";
-import { summarizePadWindow } from "./pad-classification.js";
+import { PAD_WINDOW_SIZE, summarizePadWindow } from "./pad-classification.js";
 
 // Artefato e revisão imutáveis; tamanho e SHA-256 são verificados antes da inferência.
 export const PAD_MODEL_URL = "https://huggingface.co/garciafido/minifasnet-v2-anti-spoofing-onnx/resolve/d29c87568ca9b5662da803b10f217c4db20b142b/minifasnet_v2.onnx";
@@ -59,7 +59,7 @@ export class PadEngine {
     const liveScore = probabilities[LIVE_CLASS_INDEX];
     const frameLive = predictedClass === LIVE_CLASS_INDEX;
     this.history.push({ live: frameLive, score: liveScore });
-    if (this.history.length > WINDOW_SIZE) this.history.shift();
+    if (this.history.length > PAD_WINDOW_SIZE) this.history.shift();
 
     const temporal = summarizePadWindow(this.history);
     const verdict = CLASS_MAPPING_VERIFIED ? temporal.verdict : "inconclusivo";
