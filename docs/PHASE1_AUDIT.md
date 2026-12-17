@@ -1,15 +1,15 @@
 # Auditoria da Fase 1 — baseline PAD
 
-**Estado:** a paridade sintética do MiniFASNet-V2 foi aprovada anteriormente. A validação de entrada de produção do V1SE foi corrigida em 17/12/2026: o CI agora testa V2 em [0,1] e V1SE em [0,255]. A nova execução do workflow está pendente; a validação com imagens reais continua aberta.
+**Estado:** a paridade sintética PyTorch/ONNX dos dois modelos foi aprovada no workflow #36: V2 em BGR [0,1] e V1SE em BGR [0,255]. A validação com imagens reais continua aberta.
 
 ## Constatações confirmadas no código atual
 
-1. **Modelo único:** `pad-engine.js` carrega apenas um MiniFASNet-V2. O teste oficial Minivision percorre os modelos disponíveis no diretório e soma as predições. A referência inclui mais de uma variante.
+1. **Ensemble:** `pad-engine.js` carrega MiniFASNet-V2 e MiniFASNet-V1SE, mantendo as entradas e evidências separadas. O teste oficial MiniVision percorre os modelos disponíveis no diretório e soma as predições.
 2. **Índice de classe confirmado:** a paridade ONNX/PyTorch demonstrou logits equivalentes; o `test.py` oficial declara índice 1 como real. A descrição de ordem de classes na model card ONNX é inconsistente.
 3. **Escala de entrada:** o pré-processador converte BGR para float32 NCHW e divide por 255. Isso é compatível com o contrato [0,1] documentado pelo `ToTensor` oficial e pela model card ONNX. Não é a causa comprovada dos falsos positivos e não deve ser removida por tentativa.
-4. **Detector diferente:** a caixa facial é calculada pelos extremos de todos os landmarks do MediaPipe; a referência usa RetinaFace. Mesmo com a mesma fórmula de expansão, a região efetivamente analisada pode ser diferente.
-5. **Proporção diferente:** a POC solicita 1280×720 como dimensões ideais. O teste de referência verifica proporção largura/altura 3:4. É necessário registrar a dimensão real da câmera e avaliar o enquadramento compatível.
-6. **Redimensionamento diferente:** o navegador usa `canvas.drawImage`; a referência usa seu pipeline OpenCV/PIL. A equivalência precisa ser medida, não presumida.
+4. **Detector diferente:** a caixa facial é calculada pelos extremos de todos os landmarks do MediaPipe; a referência MiniVision usa RetinaFace. A caixa dos landmarks não é equivalente à caixa de detecção RetinaFace e pode alterar substancialmente o contexto visual recebido pelo PAD. A interface agora expõe dimensões da captura, proporção e caixa facial de origem para permitir comparar cada captura.
+5. **Proporção diferente:** a POC solicita 1280×720 como dimensões ideais. O teste oficial MiniVision rejeita imagens cuja largura/altura não seja 3:4 (imagem em retrato 3:4). A proporção real agora é exibida no diagnóstico; não foi imposta uma rotação ou proporção artificial à câmera.
+6. **Redimensionamento diferente:** o navegador usa `canvas.drawImage`; a referência usa OpenCV. A equivalência de interpolação e amostragem ainda não foi demonstrada e permanece uma hipótese de divergência.
 7. **Pós-processamento confirmado:** os artefatos ONNX retornam logits e não incluem softmax na saída. O adaptador aplica softmax uma única vez.
 10. **Faixa V1SE corrigida no teste de paridade:** o código de inferência Yakhyo mantém pixels BGR em float32 [0,255]. O teste de paridade anterior reutilizava por engano os tensores [0,1] do V2 para o V1SE; agora os fixtures do V1SE são multiplicados por 255 e o CI verifica a faixa usada em produção. Isso corrige a validação do contrato, não demonstra por si só que o modelo está correto para imagens reais.
 8. **Votação experimental:** oito amostras e seis votos não são uma calibração estatística. Frames próximos são correlacionados e não podem ser contados como observações independentes.
@@ -54,6 +54,19 @@ A paridade executou o checkpoint e o ONNX em três tensores sintéticos determin
 
 ## Bloqueio para encerrar a Fase 1
 
-A execução do workflow #36 foi disparada pela alteração da faixa de entrada do V1SE e ainda precisa terminar. A branch de desenvolvimento continua isolada em `poc/liveness-hibrido`; a `main` não foi alterada.
+O workflow #36 concluiu com sucesso os testes JS e a paridade sintética PyTorch/ONNX dos dois modelos. A branch de desenvolvimento continua isolada em `poc/liveness-hibrido`; a `main` não foi alterada.
 
 A divergência entre os modelos continua sem causa raiz confirmada. O próximo teste em dispositivo deve comparar os recortes e as estatísticas individuais agora exibidos pela interface. Não há autorização para calibrar limiares, aprovar vivacidade ou liberar registro de ponto.
+
+
+## Investigação da divergência — geometria da captura
+
+A implementação oficial MiniVision `test.py` chama `check_image` e exige `width/height == 3/4`; em seguida usa RetinaFace para obter a caixa facial. A implementação atual usa os extremos dos landmarks do MediaPipe e não restringe a proporção da câmera. O código de Yakhyo confirma escalas 2.7 (V2) e 4.0 (V1SE), mas também parte de uma caixa facial externa fornecida pelo detector.
+
+Foi adicionado diagnóstico local, sem alterar os tensores nem os limiares:
+- dimensões reais do frame e proporção largura/altura;
+- indicação se a proporção corresponde ao requisito 3:4 do teste MiniVision;
+- coordenadas e dimensões da caixa facial derivada dos landmarks;
+- os recortes por modelo continuam exibidos separadamente.
+
+Próxima comparação: obter a mesma imagem de teste consentida, aplicar RetinaFace e MediaPipe, comparar as caixas e então comparar os tensores após recorte/redimensionamento. Não se deve concluir que a proporção ou a caixa causou a divergência apenas por esta diferença documental.
