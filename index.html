@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b1730">
+  <title>POC Liveness — Sistema de Ponto</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand-mark">SL</div>
+      <div><p class="eyebrow">SISTEMA DE PONTO · LABORATÓRIO</p><h1>Prova de vivacidade</h1></div>
+      <span class="env">AMBIENTE DE TESTES</span>
+    </header>
+
+    <section class="intro">
+      <p class="eyebrow">PROTÓTIPO INDEPENDENTE</p>
+      <h2>Validação facial em camadas.</h2>
+      <p>Teste de captura com MediaPipe Face Landmarker e preparação da integração PAD com MiniFASNet via ONNX Runtime.</p>
+    </section>
+
+    <section class="workspace">
+      <article class="camera-card">
+        <div class="card-heading"><div><p class="eyebrow">CAPTURA AO VIVO</p><h3>Posicione seu rosto</h3></div><span id="cameraState" class="state">Câmera desligada</span></div>
+        <div class="camera-stage">
+          <video id="video" autoplay muted playsinline></video>
+          <canvas id="overlay"></canvas>
+          <div class="guide"><span></span></div>
+          <div id="cameraMessage" class="camera-message">A câmera será iniciada somente após sua autorização.</div>
+        </div>
+        <div class="camera-actions">
+          <button id="startBtn" class="primary">Iniciar câmera</button>
+          <button id="stopBtn" class="secondary" disabled>Encerrar</button>
+        </div>
+        <p class="privacy-note">A captura permanece no navegador neste protótipo. Nenhuma imagem é enviada ou armazenada.</p>
+      </article>
+
+      <aside class="results">
+        <article class="result-card">
+          <p class="eyebrow">ANÁLISE DE CAPTURA</p>
+          <div class="metric"><span>Rosto detectado</span><strong id="faceResult">Aguardando</strong></div>
+          <div class="metric"><span>Landmarks faciais</span><strong id="landmarkResult">—</strong></div>
+          <div class="metric"><span>Continuidade da captura</span><strong id="stabilityResult">—</strong></div>
+          <div class="metric"><span>FPS aproximado</span><strong id="fpsResult">—</strong></div>
+        </article>
+        <article class="result-card">
+          <p class="eyebrow">DESAFIO ATIVO DEMONSTRATIVO</p>
+          <h3 id="challengeTitle">Aguardando câmera</h3>
+          <p id="challengeText" class="muted">Depois de detectar o rosto, será solicitado um piscar de olhos aleatório.</p>
+          <div class="progress"><span id="challengeProgress"></span></div>
+          <p id="challengeResult" class="challenge-result">Não iniciado</p>
+        </article>
+        <article class="result-card model-card">
+          <p class="eyebrow">MOTOR PAD</p>
+          <div class="metric"><span>ONNX Runtime Web</span><strong id="onnxState">Não carregado</strong></div>
+          <div class="metric"><span>MiniFASNet</span><strong id="padState">Modelo não conectado</strong></div>
+          <p class="muted small">A classificação anti-spoofing ainda não está ativa. Não há modelo de pesos incluído nesta POC.</p>
+        </article>
+      </aside>
+    </section>
+
+    <section class="notice">
+      <strong>Importante: demonstração técnica, não autenticação.</strong>
+      <p>Landmarks, estabilidade e piscada não comprovam que a captura é genuína. Sem um modelo PAD validado, o protótipo não consegue aprovar liveness nem reconhecer a identidade do funcionário. Não use para registrar ponto ou tomar decisões trabalhistas.</p>
+    </section>
+    <footer>POC isolada · Nenhuma alteração no fluxo de produção</footer>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
