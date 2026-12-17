@@ -66,3 +66,17 @@ Calcular APCER e BPCER em conjunto de teste separado do conjunto de calibração
 - [ ] Testes controlados de foto impressa e replay.
 - [ ] APCER/BPCER e calibração independente.
 - [ ] Testes Safari iOS/iPadOS e Chrome Android.
+
+
+## Ensemble de dois modelos — em validação
+
+A implementação original soma as probabilidades de todos os modelos disponíveis. A POC passou a reproduzir essa estratégia com:
+
+- MiniFASNet-V2, escala 2,7×, ONNX fixado por SHA-256.
+- MiniFASNet-V1SE, escala 4,0×, ONNX fixado por SHA-256.
+- Softmax aplicado uma vez por modelo; média das probabilidades para exibição (mesma classe vencedora da soma).
+- Pontuações individuais de cada modelo expostas no diagnóstico local.
+
+O CI agora também baixa os checkpoints PyTorch e os ONNX V1SE fixados por hash e compara as saídas brutas em três tensores determinísticos. Isso valida a conversão do artefato, não a eficácia em câmera real.
+
+Ainda pendente: confirmar que a URL de distribuição do V1SE responde com CORS no navegador, executar o novo workflow, testar recortes e resultados em câmera real consentida, e comparar MediaPipe com RetinaFace. Não considerar o problema de classe 2 resolvido até o teste com sua captura mostrar resultados coerentes e até haver validação com amostras independentes.
