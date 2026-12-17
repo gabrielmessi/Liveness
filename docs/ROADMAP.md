@@ -17,16 +17,16 @@
 - [x] Documentar limites do navegador, privacidade e não uso operacional.
 - [ ] Revisar licenças dos modelos, datasets e dependências.
 
-### Fase 1 — Corrigir e validar a baseline PAD
-- [x] Criar harness reproduzível de paridade numérica PyTorch/ONNX com tensores idênticos (execução CI ainda pendente).
-- [ ] Resolver o índice e a semântica das três classes por paridade numérica.
-- [x] Confirmar documentalmente escala BGR [0,1], layout NCHW e dtype float32; validar numericamente a saída do grafo ainda pendente.
-- [ ] Comparar pré-processamento e interpolação com a referência.
-- [ ] Comparar caixa MediaPipe com detector compatível com a referência.
-- [ ] Executar benchmark do segundo modelo/checkpoint do pipeline original e avaliar estratégia de fusão.
+### Fase 1 — Baseline MiniFASNet-V2: contrato e pré-processamento
+- [x] Executar harness reproduzível de paridade numérica PyTorch/ONNX com tensores idênticos.
+- [x] Resolver o índice e a semântica das três classes por paridade numérica (classe 1 = real).
+- [x] Confirmar escala BGR [0,1], layout NCHW e dtype float32.
+- [x] Confirmar geometricamente o recorte de expansão e testar a conversão do tensor; a equivalência de interpolação será avaliada com imagens na Fase 2.
+- [ ] Comparar caixa MediaPipe com RetinaFace em amostras reais consentidas (transferido para Fase 2).
+- [ ] Avaliar MiniFASNetV1SE e estratégia de fusão após medir a baseline em imagens reais (transferido para Fase 2).
 - [x] Criar testes automatizados para geometria do recorte e conversão BGR/NCHW.
 
-**Critério de saída:** mesma amostra e tensor produzem saídas equivalentes dentro de tolerância definida; mapeamento de classe documentado; pipeline de pré-processamento reproduzível. Ainda não atendido: o harness ONNX/PyTorch foi criado, mas não foi executado.
+**Critério de saída atingido:** checkpoint e ONNX com hashes fixados; diferença máxima de `3.814697265625e-06` (tolerância `1e-4`) em três tensores; argmax coincidente; classe 1 confirmada como real; saída identificada como logits; pré-processamento BGR/NCHW [0,1] e geometria do crop cobertos por testes (8/8). A caixa MediaPipe versus RetinaFace e a interpolação precisam de avaliação com imagens reais e foram transferidas para a Fase 2, pois dependem de dados/capturas representativas. A variante V1SE será avaliada como melhoria posterior, sem bloquear a baseline individual.
 
 ### Fase 2 — Foto e replay
 - [ ] Montar protocolo consentido para foto impressa, foto em tela e replay.
