@@ -7,33 +7,25 @@ const { calculatePadCrop, rgbaToBgrTensor } = await import(
   "data:text/javascript;base64," + Buffer.from(source).toString("base64")
 );
 
-// Transcrição independente de CropImage._get_new_box da Minivision.
 function upstreamCrop(srcW, srcH, bbox, requestedScale = 2.7) {
   const [x, y, boxW, boxH] = bbox;
   const scale = Math.min((srcH - 1) / boxH, Math.min((srcW - 1) / boxW, requestedScale));
-  const newWidth = boxW * scale;
-  const newHeight = boxH * scale;
-  const centerX = boxW / 2 + x;
-  const centerY = boxH / 2 + y;
-  let left = centerX - newWidth / 2;
-  let top = centerY - newHeight / 2;
-  let right = centerX + newWidth / 2;
-  let bottom = centerY + newHeight / 2;
-
+  const newWidth = boxW * scale, newHeight = boxH * scale;
+  const centerX = boxW / 2 + x, centerY = boxH / 2 + y;
+  let left = centerX - newWidth / 2, top = centerY - newHeight / 2;
+  let right = centerX + newWidth / 2, bottom = centerY + newHeight / 2;
   if (left < 0) { right -= left; left = 0; }
   if (top < 0) { bottom -= top; top = 0; }
   if (right > srcW - 1) { left -= right - srcW + 1; right = srcW - 1; }
   if (bottom > srcH - 1) { top -= bottom - srcH + 1; bottom = srcH - 1; }
-
   return {
-    x: Math.trunc(left),
-    y: Math.trunc(top),
+    x: Math.trunc(left), y: Math.trunc(top),
     width: Math.trunc(right) - Math.trunc(left) + 1,
     height: Math.trunc(bottom) - Math.trunc(top) + 1,
   };
 }
 
-test("crop reproduz exatamente a geometria upstream em casos de centro e bordas", () => {
+test("crop reproduz geometria upstream para escalas 2.7 e 4.0", () => {
   const cases = [
     [1280, 720, [500, 180, 280, 360]],
     [1280, 720, [0, 0, 120, 160]],
@@ -42,47 +34,40 @@ test("crop reproduz exatamente a geometria upstream em casos de centro e bordas"
     [640, 480, [220, 100, 200, 280]],
     [320, 240, [0, 0, 300, 220]],
   ];
-  for (const [w, h, bbox] of cases) {
-    assert.deepEqual(calculatePadCrop(w, h, bbox), upstreamCrop(w, h, bbox));
+  for (const scale of [2.7, 4.0]) {
+    for (const [w, h, bbox] of cases) {
+      assert.deepEqual(calculatePadCrop(w, h, bbox, scale), upstreamCrop(w, h, bbox, scale));
+    }
   }
 });
 
-test("crop reproduz a referência em 500 caixas determinísticas", () => {
+test("crop reproduz a referência em 500 caixas determinísticas para ambas as escalas", () => {
   let seed = 20261217;
-  const random = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 0x100000000;
-  };
+  const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 0x100000000; };
   for (let i = 0; i < 500; i++) {
     const w = 320 + Math.floor(random() * 1600);
     const h = 240 + Math.floor(random() * 1200);
     const bw = 12 + random() * Math.min(300, w - 1);
     const bh = 12 + random() * Math.min(360, h - 1);
-    const x = random() * Math.max(1, w - bw);
-    const y = random() * Math.max(1, h - bh);
-    const bbox = [x, y, bw, bh];
-    assert.deepEqual(calculatePadCrop(w, h, bbox), upstreamCrop(w, h, bbox), `caso ${i}`);
+    const bbox = [random() * Math.max(1, w - bw), random() * Math.max(1, h - bh), bw, bh];
+    for (const scale of [2.7, 4.0]) {
+      assert.deepEqual(calculatePadCrop(w, h, bbox, scale), upstreamCrop(w, h, bbox, scale), `caso ${i}, escala ${scale}`);
+    }
   }
 });
 
-test("crop rejeita caixas inválidas", () => {
+test("crop rejeita caixas e escalas inválidas", () => {
   assert.throws(() => calculatePadCrop(1280, 720, [0, 0, 0, 20]));
   assert.throws(() => calculatePadCrop(1280, 720, [0, 0, 10, 20]));
   assert.throws(() => calculatePadCrop(0, 720, [10, 10, 40, 50]));
+  assert.throws(() => calculatePadCrop(1280, 720, [10, 10, 40, 50], 0));
 });
 
 test("conversão RGBA para BGR NCHW mantém escala [0,1] e canais corretos", () => {
-  const rgba = new Uint8ClampedArray([
-    10, 20, 30, 255,
-    100, 150, 200, 128,
-  ]);
+  const rgba = new Uint8ClampedArray([10, 20, 30, 255, 100, 150, 200, 128]);
   const tensor = rgbaToBgrTensor(rgba);
+  const expected = [30 / 255, 200 / 255, 20 / 255, 150 / 255, 10 / 255, 100 / 255];
   assert.equal(tensor.length, 6);
-  const expected = [
-    30 / 255, 200 / 255,
-    20 / 255, 150 / 255,
-    10 / 255, 100 / 255,
-  ];
   tensor.forEach((value, index) => assert.ok(Math.abs(value - expected[index]) < 1e-7));
 });
 
