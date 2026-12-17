@@ -41,7 +41,7 @@ function checkChallenge(result) {
   $("challengeProgress").style.width = progress + "%";
   if (progress === 100) {
     challengeDone = true;
-    setText("challengeResult", "Ação detectada — desafio demonstrativo concluído");
+    setText("challengeResult", "Movimento detectado — desafio demonstrativo (não valida o PAD)");
     setMessage("Movimento detectado. Isso não comprova vivacidade contra ataques.");
   }
 }
@@ -74,7 +74,8 @@ function updatePadUI(result) {
   setText("padFrames", result.votes + "/" + result.samples + " previsões da classe 1");
   setText("padClasses", result.probabilities.map((p, i) => labels[i] + ": " + (p * 100).toFixed(1) + "%").join(" · "));
   setText("padCrop", result.crop.x + ", " + result.crop.y + " · " + result.crop.width + " × " + result.crop.height + " px");
-  setText("padRaw", result.rawOutputs.map(v => Number(v).toFixed(5)).join(" · "));
+  setText("padRaw", result.rawOutputs.map(item => item.id + ": " + item.values.map(v => Number(v).toFixed(5)).join(" · ")).join(" | "));
+  setText("padModelScores", result.modelProbabilities.map(item => item.id + ": " + item.values.map((p, i) => "C" + i + " " + (p * 100).toFixed(1) + "%").join(", ")).join(" | "));
   setText("padInputStats", "min " + result.inputStats.min.toFixed(4) +
     " · máx " + result.inputStats.max.toFixed(4) +
     " · média " + result.inputStats.mean.toFixed(4) +
@@ -129,7 +130,7 @@ async function loop() {
       setText("padFrames","0/0 amostras");
       setText("padClasses","—");
       setText("padCrop","—");
-      setText("padRaw","—"); setText("padInputStats","—"); setText("padOutputShape","—");
+      setText("padRaw","—"); setText("padModelScores","—"); setText("padInputStats","—"); setText("padOutputShape","—");
       const preview = $("padPreview");
       preview?.getContext("2d")?.clearRect(0, 0, preview.width, preview.height);
     }
@@ -193,7 +194,7 @@ function stop() {
   setText("onnxState","Não carregado");setText("padState","Modelo não conectado");
   setText("padVerdict","Aguardando câmera");setText("padScore","—");setText("padFrames","0/0 amostras");
   setText("padContract","—");setText("padClasses","—");setText("padCrop","—");
-  setText("padRaw","—");setText("padInputStats","—");setText("padOutputShape","—");setText("padOutputKind","—");
+  setText("padRaw","—");setText("padModelScores","—");setText("padInputStats","—");setText("padOutputShape","—");setText("padOutputKind","—");
   const preview = $("padPreview");
   preview?.getContext("2d")?.clearRect(0, 0, preview.width, preview.height);
   setMessage("A câmera será iniciada somente após sua autorização.");
