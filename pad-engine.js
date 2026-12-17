@@ -2,6 +2,7 @@ import { loadOnnxRuntime } from "./onnx-adapter.js";
 import { createPadTensor } from "./pad-preprocessor.js";
 import { averagePadProbabilities, interpretPadOutput } from "./pad-output.js";
 import { PAD_WINDOW_SIZE, summarizePadWindow } from "./pad-classification.js";
+import { calculateClassOneEvidence, summarizeEvidenceWindow } from "./pad-evidence.js";
 
 export const PAD_MODELS = [
   {
@@ -117,6 +118,7 @@ export class PadEngine {
         cropScale: model.cropScale,
         crop: prepared.crop,
         probabilities: interpreted.probabilities,
+        evidence: calculateClassOneEvidence(output),
         rawOutputs: [...output],
         inputStats: prepared.inputStats,
         previewCanvas: prepared.previewCanvas
@@ -130,10 +132,16 @@ export class PadEngine {
     const predictedClass = probabilities.indexOf(Math.max(...probabilities));
     const liveScore = probabilities[LIVE_CLASS_INDEX];
     const frameLive = predictedClass === LIVE_CLASS_INDEX;
-    this.history.push({ live: frameLive, score: liveScore });
+    this.history.push({
+      live: frameLive,
+      score: liveScore,
+      v2: modelResults.find(item => item.id === "MiniFASNet-V2").evidence.logOdds,
+      v1se: modelResults.find(item => item.id === "MiniFASNet-V1SE").evidence.logOdds
+    });
     if (this.history.length > PAD_WINDOW_SIZE) this.history.shift();
 
     const temporal = summarizePadWindow(this.history);
+    const evidenceTemporal = summarizeEvidenceWindow(this.history);
     return {
       verdict: temporal.verdict,
       liveScore: temporal.meanLiveScore,
@@ -147,6 +155,8 @@ export class PadEngine {
       crop: modelResults[0].crop,
       rawOutputs: modelResults.map(item => ({ id: item.id, values: item.rawOutputs })),
       modelProbabilities: modelResults.map(item => ({ id: item.id, values: item.probabilities })),
+      modelEvidence: modelResults.map(item => ({ id: item.id, ...item.evidence })),
+      evidenceTemporal,
       inputStats: modelResults[0].inputStats,
       previewCanvas: modelResults[0].previewCanvas,
       outputShape: [1, 3]
