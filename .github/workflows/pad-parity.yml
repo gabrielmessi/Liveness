@@ -2,13 +2,18 @@ name: PAD PyTorch-ONNX parity
 
 on:
   push:
-    branches: [poc/liveness-hibrido, fix/v2-input-range-0-255]
+    branches: [poc/liveness-hibrido, fix/v2-input-range-0-255, feat/pad-diagnostics-reset]
     paths:
       - "tests/**"
       - ".github/workflows/pad-parity.yml"
       - "MODEL_CARD.md"
       - "pad-engine.js"
       - "pad-preprocessor.js"
+      - "pad-classification.js"
+      - "pad-evidence.js"
+      - "app.js"
+      - "index.html"
+      - "styles.css"
   workflow_dispatch:
 
 permissions:
