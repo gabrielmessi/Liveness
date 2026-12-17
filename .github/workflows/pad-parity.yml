@@ -4,7 +4,7 @@ on:
   push:
     branches: [poc/liveness-hibrido]
     paths:
-      - "tests/pad_parity.py"
+      - "tests/**"
       - ".github/workflows/pad-parity.yml"
       - "MODEL_CARD.md"
       - "pad-engine.js"
