@@ -30,6 +30,7 @@ Pesquisar uma validação de presença facial em camadas, capaz de identificar s
 - [Modelo de ameaças](docs/THREAT_MODEL.md): foto, replay, máscaras, deepfake, câmera virtual e injeção.
 - [Contrato de classificação](docs/CLASSIFICATION.md): códigos internos, semântica e mensagens de interface.
 - [Roadmap](docs/ROADMAP.md): fases, critérios de saída e limites de integração.
+- [Auditoria da Fase 1](docs/PHASE1_AUDIT.md): achados confirmados e hipóteses para os falsos positivos.
 - [Protocolo de validação PAD](PAD_VALIDATION.md): paridade, recorte, matriz de testes e métricas.
 - [Meta de qualidade](TARGET_96.md): critérios quantitativos de aceitação.
 
