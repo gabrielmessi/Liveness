@@ -30,6 +30,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Check JavaScript syntax
+        run: node --check app.js && node --check pad-engine.js && node --check pad-classification.js && node --check pad-evidence.js
       - name: Run deterministic preprocessor contract tests
         run: node --test tests/*.test.mjs
       - name: Install CPU test dependencies
