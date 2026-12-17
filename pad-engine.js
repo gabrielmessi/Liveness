@@ -1,5 +1,6 @@
 import { loadOnnxRuntime } from "./onnx-adapter.js";
 import { createPadTensor } from "./pad-preprocessor.js";
+import { interpretPadOutput } from "./pad-output.js";
 
 // Artefato e revisão imutáveis; tamanho e SHA-256 são verificados antes da inferência.
 export const PAD_MODEL_URL = "https://huggingface.co/garciafido/minifasnet-v2-anti-spoofing-onnx/resolve/d29c87568ca9b5662da803b10f217c4db20b142b/minifasnet_v2.onnx";
@@ -15,13 +16,8 @@ const MIN_LIVE_VOTES = 6;
 function hex(buffer) {
   return [...new Uint8Array(buffer)].map(v => v.toString(16).padStart(2, "0")).join("");
 }
-function softmax(values) {
-  const max = Math.max(...values);
-  const exps = values.map(v => Math.exp(v - max));
-  const sum = exps.reduce((a, b) => a + b, 0);
-  if (!Number.isFinite(sum) || sum <= 0) throw new Error("Saída inválida do modelo PAD.");
-  return exps.map(v => v / sum);
-}
+// A semântica das classes segue pendente até o teste PyTorch/ONNX.
+const CLASS_MAPPING_VERIFIED = false;
 
 export class PadEngine {
   constructor() { this.session = null; this.ort = null; this.history = []; }
@@ -60,7 +56,8 @@ export class PadEngine {
       throw new Error("O modelo retornou uma saída inválida.");
     }
 
-    const probabilities = softmax([...output]);
+    const interpreted = interpretPadOutput(output);
+    const probabilities = interpreted.probabilities;
     const predictedClass = probabilities.indexOf(Math.max(...probabilities));
     const liveScore = probabilities[LIVE_CLASS_INDEX];
     const frameLive = predictedClass === LIVE_CLASS_INDEX;
@@ -70,8 +67,8 @@ export class PadEngine {
     const votes = this.history.filter(item => item.live).length;
     const spoofVotes = this.history.length - votes;
     const meanLiveScore = this.history.reduce((sum, item) => sum + item.score, 0) / this.history.length;
-    let verdict = "inconclusivo";
-    if (this.history.length === WINDOW_SIZE) {
+    let verdict = "inconclusivo-mapeamento-pendente";
+    if (CLASS_MAPPING_VERIFIED && this.history.length === WINDOW_SIZE) {
       if (votes >= MIN_LIVE_VOTES) verdict = "aparencia-real-provavel";
       else if (spoofVotes >= MIN_LIVE_VOTES) verdict = "possivel-ataque";
     }
@@ -79,7 +76,7 @@ export class PadEngine {
     return {
       verdict, liveScore: meanLiveScore, frameLive, predictedClass,
       votes, spoofVotes, samples: this.history.length,
-      probabilities, crop: prepared.crop,
+      probabilities, outputKind: interpreted.outputKind, crop: prepared.crop,
       rawOutputs: [...output],
       inputStats: prepared.inputStats,
       previewCanvas: prepared.previewCanvas,
