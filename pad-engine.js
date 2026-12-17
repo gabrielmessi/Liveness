@@ -157,6 +157,13 @@ export class PadEngine {
       modelProbabilities: modelResults.map(item => ({ id: item.id, values: item.probabilities })),
       modelEvidence: modelResults.map(item => ({ id: item.id, ...item.evidence })),
       evidenceTemporal,
+      // Diagnósticos por modelo: V2 usa BGR [0,1], V1SE usa BGR [0,255].
+      // Não resumir as entradas em um único indicador, pois isso oculta diferenças do pipeline.
+      modelInputs: modelResults.map(item => ({
+        id: item.id,
+        crop: item.crop,
+        inputStats: item.inputStats
+      })),
       inputStats: modelResults[0].inputStats,
       previewCanvas: modelResults[0].previewCanvas,
       outputShape: [1, 3]
