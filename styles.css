@@ -3,3 +3,6 @@
 .pad-diagnostics canvas{display:block;width:120px;height:120px;image-rendering:auto;border:1px solid #45617f;border-radius:8px;background:#050d1b;margin:8px 0}
 
 .classification-note{margin-top:13px;padding:12px;border:1px solid #2d4564;border-radius:11px;background:#0a1a30}.classification-note p{margin:0 0 7px}.classification-note p:last-child{margin-bottom:0}
+
+.attempt-actions{display:flex;justify-content:flex-end;padding:9px 0 2px}
+.sample-history{max-height:230px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#071426;border:1px solid #2d4564;border-radius:9px;padding:10px;color:#b9cce3;font:10px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace}
