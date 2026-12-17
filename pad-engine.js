@@ -1,6 +1,6 @@
 import { loadOnnxRuntime } from "./onnx-adapter.js";
 import { createPadTensor } from "./pad-preprocessor.js";
-import { interpretPadOutput } from "./pad-output.js";
+import { averagePadProbabilities, interpretPadOutput } from "./pad-output.js";
 import { PAD_WINDOW_SIZE, summarizePadWindow } from "./pad-classification.js";
 
 export const PAD_MODELS = [
@@ -97,10 +97,7 @@ export class PadEngine {
 
     // A implementação de referência soma as probabilidades dos modelos.
     // A média mantém a mesma classe vencedora e facilita a leitura em percentuais.
-    const probabilities = [0, 0, 0];
-    for (const item of modelResults) {
-      item.probabilities.forEach((value, index) => { probabilities[index] += value / modelResults.length; });
-    }
+    const probabilities = averagePadProbabilities(modelResults.map(item => item.probabilities));
 
     const predictedClass = probabilities.indexOf(Math.max(...probabilities));
     const liveScore = probabilities[LIVE_CLASS_INDEX];
