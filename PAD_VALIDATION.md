@@ -5,20 +5,29 @@ Não usar esta POC para registrar ponto ou liberar acesso antes de concluir os t
 ## Paridade ONNX/PyTorch
 
 1. Usar o checkpoint original `2.7_80x80_MiniFASNetV2.pth` e o ONNX fixado em `MODEL_CARD.md`.
-2. Confirmar o contrato de entrada antes de preparar o tensor. Há uma divergência documentada: a model card do ONNX especifica BGR float32 em [0,1], enquanto o teste upstream chama `cv2.imread()` (array NumPy BGR) e o `ToTensor()` upstream retorna `img.float()` sem dividir por 255.
-3. Preparar o mesmo recorte e o mesmo tensor para os dois runtimes, testando separadamente [0,1] e [0,255] apenas como experimento de diagnóstico, sem escolher o vencedor por uma captura isolada.
-4. Comparar as três saídas brutas antes do softmax. Aplicar softmax uma única vez somente se a saída do grafo forem logits.
-5. Repetir com amostras genuínas e de ataque. Registrar hashes, versões, diferenças numéricas e índice de maior saída.
+2. A implementação oficial Minivision aplica `ToTensor()` ao array BGR produzido por OpenCV. O `ToTensor` documenta conversão de [0,255] para float32 [0,1] por meio de `F.to_tensor`. Portanto, a divisão por 255 no pré-processamento atual é compatível com esse contrato de escala. Não remover essa divisão sem evidência numérica.
+3. Confirmar separadamente a ordem de canais, dimensões, layout, tipo e escala. A entrada esperada do artefato ONNX está documentada como BGR float32 [1,3,80,80] em [0,1].
+4. Preparar exatamente o mesmo recorte e tensor para PyTorch e ONNX. Comparar as três saídas brutas antes de qualquer pós-processamento.
+5. Aplicar softmax uma única vez, e somente se a saída do grafo for logits. Verificar o grafo/artefato ONNX para determinar se já retorna probabilidades.
+6. Repetir em amostras genuínas e de ataque. Registrar hashes, versões, diferenças numéricas, tolerância e índice de maior saída.
 
-O teste oficial Minivision usa índice 1 como real; a model card do ONNX sugere índice 0. Não alterar o índice com base em uma única captura de webcam. A paridade numérica deve resolver a divergência.
+O teste oficial Minivision aplica softmax ao resultado do modelo e considera `argmax == 1` como rosto real. A model card do ONNX descreve uma ordem de classes que sugere índice 0 como live. Não alterar o índice com base em uma única captura de webcam. A paridade numérica deve resolver a divergência.
 
-## Recorte
+## Diferenças relevantes em relação à referência
 
-- Conferir visualmente caixa facial e recorte.
+- **Detector:** upstream usa RetinaFace; a POC usa os limites dos landmarks do MediaPipe. A caixa e o conteúdo do recorte podem divergir.
+- **Proporção do frame:** o `test.py` upstream rejeita imagens cuja razão largura/altura não seja 3:4 (retrato). A POC solicita atualmente 1280×720 como dimensões ideais, proporção 16:9. Verificar a proporção real recebida e avaliar enquadramento compatível antes de calibrar.
+- **Conjunto de modelos:** o `test.py` upstream percorre os modelos do diretório e soma as predições. A POC atual usa apenas um MiniFASNet-V2. O diretório de referência inclui também a variante `4_0_0_80x80_MiniFASNetV1SE`; verificar artefato, licença, conversão e equivalência antes de integrar.
+- **Redimensionamento:** comparar o `canvas.drawImage` do navegador com o recorte/redimensionamento da implementação de referência. Não assumir equivalência pixel a pixel.
+- **Pós-processamento:** confirmar se o ONNX retorna logits ou probabilidades para evitar softmax duplicado na apresentação dos scores.
+
+## Recorte e tensor
+
+- Conferir visualmente a caixa facial e o recorte.
 - Comparar MediaPipe com detector de referência.
 - Testar rostos centralizados, próximos às bordas, em diferentes distâncias e proporções.
-- Confirmar BGR, 80×80, NCHW, float32 e a escala efetivamente esperada pelo artefato ONNX.
-- Comparar interpolação do canvas do navegador com `cv2.resize`/PIL usada na referência; não assumir equivalência pixel a pixel.
+- Confirmar BGR, 80×80, NCHW, float32 e escala [0,1].
+- Comparar interpolação e arredondamento com o pipeline de referência.
 - Usar a prévia 80×80, saídas brutas e estatísticas locais exibidas na página. Esses dados permanecem no navegador e não são enviados.
 
 ## Matriz mínima
@@ -42,10 +51,15 @@ Calcular APCER e BPCER em conjunto de teste separado do conjunto de calibração
 
 - [x] Hash e tamanho do modelo verificados no carregamento.
 - [x] Geometria de expansão do recorte alinhada ao código de referência.
+- [x] Escala BGR float32 [0,1] compatível com a documentação do `ToTensor` upstream e com a model card ONNX.
 - [x] Exibição das três pontuações e dimensões do recorte.
 - [x] Diagnóstico local do recorte 80×80, estatísticas do tensor e saídas brutas ONNX.
-- [ ] Resolver divergência de escala entre model card ONNX e pipeline upstream.
 - [ ] Paridade numérica ONNX/PyTorch.
+- [ ] Confirmar semântica da saída ONNX e evitar softmax duplicado.
+- [ ] Resolver mapeamento das classes por paridade.
+- [ ] Comparar caixa MediaPipe com RetinaFace.
+- [ ] Comparar enquadramento 16:9 atual com proporção 3:4 da referência.
+- [ ] Avaliar segundo modelo e estratégia de fusão.
 - [ ] Testes com pessoas reais em vários dispositivos e condições.
 - [ ] Testes controlados de foto impressa e replay.
 - [ ] APCER/BPCER e calibração independente.
