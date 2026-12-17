@@ -4,7 +4,7 @@ Protótipo independente na branch `poc/liveness-hibrido`. Não altera os fluxos 
 
 **Ambiente público de testes:** https://liveness-5ie.pages.dev
 
-A hospedagem publica automaticamente os commits desta branch.
+A hospedagem pode publicar automaticamente os commits desta branch.
 
 > A publicação é uma POC experimental. Não usar para registrar ponto, autorizar acesso ou tomar decisões trabalhistas.
 
@@ -16,14 +16,17 @@ A hospedagem publica automaticamente os commits desta branch.
 - Desafio demonstrativo de piscar ou sorrir.
 - MiniFASNet-V2 via ONNX Runtime Web, com download de revisão fixa e validação SHA-256.
 - Pré-processamento facial BGR 80×80, tensor NCHW e análise temporal experimental.
+- Exibição das três pontuações de saída do PAD e das dimensões do recorte usado.
 - Interface responsiva para celular, tablet e desktop.
-- Processamento local no navegador; as imagens não são enviadas ao servidor pelo código desta POC.
+- Processamento local no navegador; as imagens não são enviadas ou armazenadas pelo código desta POC.
 
 ## Estado da integração PAD
 
-A inferência ONNX está conectada ao fluxo de câmera. O modelo é carregado sob demanda e seu tamanho e SHA-256 são verificados antes da criação da sessão. A saída é agregada em uma janela de oito amostras; seis votos de classe 1 geram o estado visual “aparência real provável”. Outros resultados ficam como possível ataque ou inconclusivo.
+O modelo é carregado sob demanda e seu tamanho e SHA-256 são verificados antes da criação da sessão. O recorte agora segue a geometria de expansão proporcional e ajuste de bordas do `CropImage._get_new_box` da Minivision. A caixa de entrada, entretanto, continua vindo dos landmarks do MediaPipe, não do RetinaFace usado na implementação original.
 
-**Esse estado é experimental e não libera registro de ponto.** A equivalência do artefato exportado, pré-processamento e mapeamento de classes ainda precisa ser confirmada com conjunto de referência. A model card da conversão descreve uma ordem de classes diferente do código oficial da Minivision; registramos essa divergência em `MODEL_CARD.md` e seguimos provisoriamente a convenção upstream (classe 1 = real), sem afirmar validação.
+A interface exibe as três pontuações para ajudar a diagnosticar o falso positivo. O índice 1 é mantido provisoriamente como classe real porque o `test.py` oficial da Minivision considera `argmax == 1` como real. A model card do arquivo ONNX descreve uma ordem conflitante (`[live, print-attack, replay-attack]`). **A equivalência do mapeamento precisa ser comprovada por paridade numérica entre o checkpoint PyTorch original e o ONNX, usando exatamente o mesmo tensor de entrada.**
+
+A janela de oito amostras e o critério de seis votos continuam experimentais. Os rótulos de classe na interface são explicitamente provisórios e não liberam registro de ponto.
 
 ## Como executar
 
@@ -44,11 +47,12 @@ Acesse `http://localhost:4173` no mesmo dispositivo. Em celular, use hospedagem 
 
 ## Próximas etapas obrigatórias
 
-1. Comparar a saída ONNX com o checkpoint original em imagens de referência rotuladas.
-2. Validar o recorte e o pré-processamento com amostras genuínas e ataques consentidos.
-3. Medir APCER/BPCER por espécie de ataque, dispositivo e iluminação.
-4. Calibrar os limites usando conjunto de desenvolvimento separado do teste final.
-5. Testar Safari iOS/iPadOS e Chrome Android, incluindo desempenho e consumo.
-6. Avaliar ataques não cobertos pelo MiniFASNet, como câmera virtual, máscaras e injeção de vídeo.
+1. Executar paridade ONNX/PyTorch com tensores idênticos e resolver definitivamente o índice da classe real.
+2. Comparar o recorte baseado em landmarks com caixas produzidas pelo detector de referência.
+3. Validar com usuários genuínos e ataques consentidos (foto impressa e replay em tela).
+4. Medir APCER/BPCER por espécie de ataque, dispositivo e iluminação.
+5. Calibrar os limites usando conjunto de desenvolvimento separado do teste final.
+6. Testar Safari iOS/iPadOS e Chrome Android, incluindo desempenho e consumo.
+7. Avaliar ataques não cobertos pelo MiniFASNet, como câmera virtual, máscaras e injeção de vídeo.
 
 Não usar para registrar ponto, autorizar acesso ou tomar decisões trabalhistas.
