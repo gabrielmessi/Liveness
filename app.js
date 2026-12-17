@@ -156,13 +156,13 @@ async function start() {
     try {
       const contract = await padEngine.initialize(status => setText("padState", status));
       setText("onnxState","Runtime carregado");
-      setText("padState","MiniFASNet pronto");
+      setText("padState","2 modelos carregados");
       setText("padVerdict","Aguardando rosto");
       setText("padScore","—");
       setText("padFrames","0/0 amostras");
       setText("padClasses","—");
       setText("padCrop","—");
-      setText("padContract", contract.input + " → " + contract.output);
+      setText("padContract", contract.models.join(" + ") + " · logits [1,3]");
       padAvailable = true; padFailed = false;
     } catch (error) {
       padAvailable = false; padFailed = true;
