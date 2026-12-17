@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { summarizePadWindow } from "../pad-classification.js";
+import fs from "node:fs";
+
+const source = fs.readFileSync(new URL("../pad-classification.js", import.meta.url), "utf8");
+const { summarizePadWindow } = await import(
+  "data:text/javascript;base64," + Buffer.from(source).toString("base64")
+);
 
 const sample = (live, score = live ? 0.8 : 0.1) => ({ live, score });
 
