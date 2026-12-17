@@ -61,6 +61,11 @@
           <p class="muted small">Recorte enviado ao modelo: <span id="padCrop">—</span></p>
           <p class="muted small">Contrato ONNX: <span id="padContract">—</span></p>
           <div class="pad-diagnostics">
+            <p class="eyebrow">NOVA VALIDAÇÃO MATEMÁTICA (EXPERIMENTAL)</p>
+            <p class="muted small">Evidência por modelo: E = logit(C1) − logsumexp(logit(C0), logit(C2)). O suporte relativo é uma transformação matemática dessa evidência, não uma probabilidade calibrada.</p>
+            <p class="muted small">Evidências individuais: <span id="padEvidenceModels">—</span></p>
+            <p class="muted small">Concordância: <span id="padAgreement">—</span></p>
+            <p class="muted small">Estabilidade temporal (mediana / MAD): <span id="padTemporal">—</span></p>
             <p class="eyebrow">DIAGNÓSTICO LOCAL DO MODELO</p>
             <canvas id="padPreview" width="80" height="80" aria-label="Prévia do recorte 80 por 80 enviado ao modelo"></canvas>
             <p class="muted small">Saídas brutas ONNX: <span id="padRaw">—</span></p>
@@ -69,7 +74,7 @@
             <p class="muted small">Formato da saída: <span id="padOutputShape">—</span></p>
             <p class="muted small">Interpretação da saída: <span id="padOutputKind">—</span></p>
           </div>
-          <div class="classification-note"><p class="eyebrow">COMO A CLASSIFICAÇÃO É CALCULADA</p><p class="muted small">A cada análise, cada modelo gera três logits; cada saída passa por softmax uma vez. As probabilidades dos dois modelos são combinadas por média e o maior score combinado define a classe prevista. A janela reúne 8 amostras: 6 ou mais previsões da classe 1 geram “Classe 1 predominante”; 6 ou mais previsões das classes 0/2 geram “Classes 0/2 predominantes”. Nos demais casos, o resultado é inconclusivo.</p><p class="muted small">O resultado combina a média das saídas softmax de dois modelos: V2 com recorte 2,7× e V1SE com recorte 4,0×, seguindo a estratégia de soma da referência. Os scores não são probabilidades calibradas. Classes 0 e 2 não têm interpretação individual validada. Nenhuma classificação libera registro de ponto.</p></div>
+          <div class="classification-note"><p class="eyebrow">COMO A NOVA ANÁLISE FUNCIONA</p><p class="muted small">Cada modelo é avaliado separadamente por log-odds da classe 1 contra as classes 0 e 2. A concordância mede proximidade entre os suportes relativos dos modelos; a estabilidade usa mediana e desvio absoluto mediano (MAD) em uma janela de até 8 amostras. Divergência entre modelos permanece inconclusiva. Nenhum limiar de aprovação foi inventado ou calibrado.</p><p class="muted small">A média softmax e a contagem de votos continuam apenas como dados diagnósticos legados, não determinam a nova classificação. Classes 0 e 2 ainda não têm interpretação individual validada. Nenhuma classificação libera registro de ponto.</p></div>
         </article>
       </aside>
     </section>
