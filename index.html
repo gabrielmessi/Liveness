@@ -64,7 +64,8 @@
             <canvas id="padPreview" width="80" height="80" aria-label="Prévia do recorte 80 por 80 enviado ao modelo"></canvas>
             <p class="muted small">Saída bruta ONNX: <span id="padRaw">—</span></p>
             <p class="muted small">Entrada: <span id="padInputStats">—</span></p>
-            <p class="muted small">Formato da saída: <span id="padOutputShape">—</span></p>\n            <p class="muted small">Interpretação da saída: <span id="padOutputKind">—</span></p>
+            <p class="muted small">Formato da saída: <span id="padOutputShape">—</span></p>
+            <p class="muted small">Interpretação da saída: <span id="padOutputKind">—</span></p>
           </div>
           <div class="classification-note"><p class="eyebrow">COMO A CLASSIFICAÇÃO É CALCULADA</p><p class="muted small">A cada análise, o modelo gera três scores. O maior define a classe prevista. A janela reúne 8 amostras: 6 ou mais previsões da classe 1 geram “Classe 1 predominante”; 6 ou mais previsões das classes 0/2 geram “Classes 0/2 predominantes”. Nos demais casos, o resultado é inconclusivo.</p><p class="muted small">O score da classe 1 é a saída do softmax, não uma probabilidade calibrada de vivacidade. Classes 0 e 2 ainda não têm interpretação individual validada. Nenhuma classificação libera registro de ponto.</p></div>
         </article>
