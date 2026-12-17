@@ -51,3 +51,23 @@ A pasta oficial `resources/anti_spoof_models` também contém `4_0_0_80x80_MiniF
 Esse checkpoint é candidato à avaliação da estratégia multi-modelo, não uma dependência já validada desta POC. Antes de usá-lo no navegador, precisamos fixar revisão e hash SHA-256, confirmar licença/proveniência, reproduzir seu pré-processamento com escala 4.0, exportar para ONNX e executar paridade PyTorch/ONNX. Não integrar nem somar scores antes dessas verificações.
 
 Fonte do checkpoint e diretório upstream: https://github.com/minivision-ai/Silent-Face-Anti-Spoofing/tree/master/resources/anti_spoof_models
+
+
+## Segundo modelo do ensemble — MiniFASNet-V1SE
+
+A POC agora carrega também o modelo V1SE usado pelo pipeline de referência:
+
+- Variante: MiniFASNetV1SE, 4.0_80x80.
+- Distribuição ONNX: release `weights` de `yakhyo/face-anti-spoofing`.
+- Arquivo: `MiniFASNetV1SE.onnx`.
+- Tamanho: 1.742.335 bytes.
+- SHA-256: `ebab7f90c7833fbccd46d3a555410e78d969db5438e169b6524be444862b3676`.
+- Checkpoint PyTorch correspondente publicado no mesmo release: `MiniFASNetV1SE.pth`, SHA-256 `db63bfb95078dd710c6261dee6b8b790f83644bdc784b79a803f50463dee3df8`.
+- Recorte: escala 4,0×.
+- Entrada: BGR float32 NCHW [1,3,80,80], valores [0,1].
+- Saída esperada: três logits; classe 1 = real conforme convenção Minivision.
+
+O runtime executa V2 com escala 2,7× e V1SE com escala 4,0×. Cada saída recebe softmax uma vez e as probabilidades são combinadas por média, equivalente em classe vencedora à soma de probabilidades da implementação original. A paridade numérica V1SE/PyTorch está sendo adicionada ao CI e precisa passar antes de considerar o segundo artefato tecnicamente validado.
+
+Fonte do artefato: https://github.com/yakhyo/face-anti-spoofing/releases/tag/weights
+Fonte do pipeline original: https://github.com/minivision-ai/Silent-Face-Anti-Spoofing
