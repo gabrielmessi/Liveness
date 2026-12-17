@@ -66,10 +66,8 @@ function drawLandmarks(result) {
 }
 function updatePadUI(result) {
   const labels = ["Classe 0", "Classe 1", "Classe 2"];
-  setText("padState", result.verdict === "aparencia-real-provavel" ? "Classe 1 predominante (provisório)" :
-    result.verdict === "possivel-ataque" ? "Classe 0/2 predominante (provisório)" : "Coletando amostras");
-  setText("padVerdict", result.verdict === "aparencia-real-provavel" ? "Sinal provisório da classe 1" :
-    result.verdict === "possivel-ataque" ? "Classe diferente de 1 predominante" : "Análise inconclusiva");
+  setText("padState", "Mapeamento de classes pendente");
+  setText("padVerdict", "Inconclusivo — sem aprovação ou rejeição");
   setText("padScore", (result.liveScore * 100).toFixed(1) + "%");
   setText("padFrames", result.votes + "/" + result.samples + " votos provisórios da classe 1");
   setText("padClasses", result.probabilities.map((p, i) => labels[i] + ": " + (p * 100).toFixed(1) + "%").join(" · "));
@@ -80,6 +78,7 @@ function updatePadUI(result) {
     " · média " + result.inputStats.mean.toFixed(4) +
     " · " + result.inputStats.layout + " " + result.inputStats.range);
   setText("padOutputShape", "[" + result.outputShape.join(", ") + "]");
+  setText("padOutputKind", result.outputKind === "probabilities" ? "Probabilidades do modelo (sem softmax adicional)" : "Logits convertidos por softmax");
   const preview = $("padPreview");
   const previewContext = preview?.getContext("2d");
   if (previewContext && result.previewCanvas) {
