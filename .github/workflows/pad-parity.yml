@@ -2,7 +2,7 @@ name: PAD PyTorch-ONNX parity
 
 on:
   push:
-    branches: [poc/liveness-hibrido]
+    branches: [poc/liveness-hibrido, fix/v2-input-range-0-255]
     paths:
       - "tests/**"
       - ".github/workflows/pad-parity.yml"

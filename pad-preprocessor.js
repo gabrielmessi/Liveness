@@ -1,8 +1,8 @@
-// Pré-processamento MiniFASNet: BGR float32 NCHW [0,1].
+// Pré-processamento MiniFASNet: BGR float32 NCHW [0,255] conforme os pipelines upstream.
 const INPUT_SIZE = 80;
 const DEFAULT_CROP_SCALE = 2.7;
 
-export function rgbaToBgrTensor(rgba, pixelScale = 1 / 255) {
+export function rgbaToBgrTensor(rgba, pixelScale = 1) {
   if (!rgba || rgba.length === 0 || rgba.length % 4 !== 0) {
     throw new Error("Buffer RGBA inválido para conversão PAD.");
   }
@@ -97,8 +97,9 @@ export function createPadTensor(video, landmarks, cropScale = DEFAULT_CROP_SCALE
   if (!context) throw new Error("Não foi possível criar o canvas de pré-processamento.");
   context.drawImage(video, crop.x, crop.y, crop.width, crop.height, 0, 0, INPUT_SIZE, INPUT_SIZE);
   const rgba = context.getImageData(0, 0, INPUT_SIZE, INPUT_SIZE).data;
-  const pixelScale = options.inputRange === "0-255" ? 1 : 1 / 255;
-  const tensor = rgbaToBgrTensor(rgba, pixelScale);
+  const inputRange = options.inputRange ?? "0-255";
+  if (inputRange !== "0-255") throw new Error("Faixa de entrada PAD inválida: os modelos integrados exigem pixels BGR em [0,255].");
+  const tensor = rgbaToBgrTensor(rgba, 1);
 
   let min = Infinity, max = -Infinity, sum = 0;
   for (let i = 0; i < tensor.length; i++) {
@@ -111,7 +112,7 @@ export function createPadTensor(video, landmarks, cropScale = DEFAULT_CROP_SCALE
     min, max, mean: sum / tensor.length,
     shape: [1, 3, INPUT_SIZE, INPUT_SIZE],
     layout: "BGR/NCHW",
-    range: options.inputRange === "0-255" ? "[0,255]" : "[0,1]"
+    range: "[0,255]"
   };
   return {
     data: tensor, crop, previewCanvas: canvas, inputStats, faceBox,

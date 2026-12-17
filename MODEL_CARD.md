@@ -8,7 +8,7 @@
 - SHA-256 esperado: d7b3cd9ba8a7ceb13baa8c4720902e27ca3112eff52f926c08804af6b6eecc7b.
 - Licença declarada na model card: Apache-2.0.
 - Origem dos pesos: minivision-ai/Silent-Face-Anti-Spoofing, checkpoint 2.7_80x80_MiniFASNetV2.
-- Entrada: float32 [1,3,80,80], BGR, valores [0,1].
+- Entrada: float32 [1,3,80,80], BGR, valores [0,255].
 - Recorte: caixa facial expandida em até 2,7×, preservando proporção e ajustando limites ao frame, redimensionada para 80×80.
 - Saída: três logits float32; o índice 1 é a classe real segundo o teste oficial Minivision.
 
@@ -18,7 +18,7 @@ O app baixa o artefato de uma revisão fixa e valida tamanho e SHA-256 antes de 
 
 ## Pré-processamento
 
-A geometria do recorte foi alinhada ao método `CropImage._get_new_box` do projeto original da Minivision: escala limitada pelas dimensões do frame, expansão proporcional da caixa, deslocamento para dentro dos limites, truncamento dos quatro cantos e recorte inclusivo. O tensor é convertido de RGBA para BGR, float32 NCHW, com divisão por 255.
+A geometria do recorte foi alinhada ao método `CropImage._get_new_box` do projeto original da Minivision: escala limitada pelas dimensões do frame, expansão proporcional da caixa, deslocamento para dentro dos limites, truncamento dos quatro cantos e recorte inclusivo. O tensor é convertido de RGBA para BGR, float32 NCHW, preservando a intensidade original dos pixels em [0,255], sem divisão por 255.
 
 A caixa facial, porém, é calculada a partir dos landmarks do MediaPipe, enquanto a implementação original usa a caixa de um detector RetinaFace. Portanto, a geometria matemática do crop foi alinhada, mas a caixa de entrada ainda não é idêntica à referência.
 
@@ -67,7 +67,12 @@ A POC agora carrega também o modelo V1SE usado pelo pipeline de referência:
 - Entrada: BGR float32 NCHW [1,3,80,80], valores [0,255] conforme ao pré-processamento de inferência do repositório Yakhyo.
 - Saída esperada: três logits; classe 1 = real conforme convenção Minivision.
 
-O runtime executa V2 com escala 2,7× e V1SE com escala 4,0×. Cada saída recebe softmax uma vez e as probabilidades são combinadas por média, equivalente em classe vencedora à soma de probabilidades da implementação original. A paridade numérica V1SE/PyTorch deve ser executada com tensores BGR em [0,255], exatamente como no caminho de produção. Os testes anteriores reutilizavam fixtures [0,1] do V2 e, portanto, não validavam a faixa efetiva de entrada do V1SE. O script foi corrigido para separar as faixas; a aprovação do CI ainda precisa ser confirmada.
+O runtime executa V2 com escala 2,7× e V1SE com escala 4,0×. Cada saída recebe softmax uma vez e as probabilidades são combinadas por média, equivalente em classe vencedora à soma de probabilidades da implementação original. A paridade numérica dos dois modelos/PyTorch é executada com tensores BGR em [0,255], exatamente como nos caminhos de produção. Os testes anteriores usavam fixtures [0,1] para V2 e só escalavam V1SE, portanto não validavam a faixa efetiva do V2. O script foi corrigido para usar a mesma faixa [0,255] nos dois modelos; a aprovação do CI ainda precisa ser confirmada.
 
 Fonte do artefato: https://github.com/yakhyo/face-anti-spoofing/releases/tag/weights
 Fonte do pipeline original: https://github.com/minivision-ai/Silent-Face-Anti-Spoofing
+
+
+## Correção do contrato de entrada V2 — 17/12/2026
+
+O código efetivo em `src/data_io/functional.py` da Minivision contém `return img.float()`; as chamadas a `div(255)` estão comentadas. A descrição genérica do `ToTensor` não reflete esse comportamento. A faixa correta do V2 é BGR float32 [0,255], sem normalização por 255. O pré-processador e a configuração de produção foram corrigidos. A validação de paridade atualizada compara PyTorch e ONNX usando tensores [0,255] para ambos os modelos.

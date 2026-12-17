@@ -63,10 +63,10 @@ test("crop rejeita caixas e escalas inválidas", () => {
   assert.throws(() => calculatePadCrop(1280, 720, [10, 10, 40, 50], 0));
 });
 
-test("conversão RGBA para BGR NCHW mantém escala [0,1] e canais corretos", () => {
+test("conversão RGBA para BGR NCHW preserva pixels em [0,255] e canais corretos", () => {
   const rgba = new Uint8ClampedArray([10, 20, 30, 255, 100, 150, 200, 128]);
   const tensor = rgbaToBgrTensor(rgba);
-  const expected = [30 / 255, 200 / 255, 20 / 255, 150 / 255, 10 / 255, 100 / 255];
+  const expected = [30, 200, 20, 150, 10, 100];
   assert.equal(tensor.length, 6);
   tensor.forEach((value, index) => assert.ok(Math.abs(value - expected[index]) < 1e-7));
 });
@@ -82,7 +82,7 @@ test("crop V1SE reproduz o clamp da implementação ONNX de Yakhyo", () => {
   );
 });
 
-test("tensor MiniFASNet-V1SE preserva pixels BGR em [0,255]", () => {
+test("tensor MiniFASNet preserva pixels BGR em [0,255] por padrão", () => {
   const rgba = new Uint8ClampedArray([10, 20, 30, 255]);
   const tensor = rgbaToBgrTensor(rgba, 1);
   assert.deepEqual([...tensor], [30, 20, 10]);
@@ -159,5 +159,16 @@ test("crop V1SE reproduz Yakhyo em 500 caixas determinísticas nas escalas 2.7 e
         `caso Yakhyo ${i}, escala ${scale}`
       );
     }
+  }
+});
+
+
+test("ambos os modelos PAD declaram entrada BGR em [0,255]", () => {
+  const engineSource = fs.readFileSync(new URL("../pad-engine.js", import.meta.url), "utf8");
+  for (const modelId of ["MiniFASNet-V2", "MiniFASNet-V1SE"]) {
+    const start = engineSource.indexOf('id: "' + modelId + '"');
+    assert.notEqual(start, -1, modelId + " deve estar configurado");
+    const modelConfig = engineSource.slice(start, engineSource.indexOf("},", start));
+    assert.match(modelConfig, /inputRange: "0-255"/, modelId + " deve receber pixels sem divisão por 255");
   }
 });
