@@ -66,12 +66,12 @@ function drawLandmarks(result) {
 }
 function updatePadUI(result) {
   const labels = ["Classe 0", "Classe 1", "Classe 2"];
-  setText("padState", result.verdict === "aparencia-real-provavel" ? "Classe 1 predominante (experimental)" :
-    result.verdict === "possivel-ataque" ? "Classes de ataque predominantes (experimental)" : "Coletando amostras");
-  setText("padVerdict", result.verdict === "aparencia-real-provavel" ? "Sinal de presença real (experimental)" :
-    result.verdict === "possivel-ataque" ? "Sinal de possível ataque (experimental)" : "Análise inconclusiva");
+  setText("padState", result.verdict === "classe-1-predominante" ? "Classe 1 predominante (experimental)" :
+    result.verdict === "classes-0-2-predominantes" ? "Classes 0/2 predominantes (experimental)" : "Coletando amostras");
+  setText("padVerdict", result.verdict === "classe-1-predominante" ? "Classe 1 predominante — sinal compatível com real" :
+    result.verdict === "classes-0-2-predominantes" ? "Classes 0/2 predominantes — sinal diferente de real" : "Inconclusivo — sem predominância suficiente");
   setText("padScore", (result.liveScore * 100).toFixed(1) + "%");
-  setText("padFrames", result.votes + "/" + result.samples + " votos provisórios da classe 1");
+  setText("padFrames", result.votes + "/" + result.samples + " previsões da classe 1");
   setText("padClasses", result.probabilities.map((p, i) => labels[i] + ": " + (p * 100).toFixed(1) + "%").join(" · "));
   setText("padCrop", result.crop.x + ", " + result.crop.y + " · " + result.crop.width + " × " + result.crop.height + " px");
   setText("padRaw", result.rawOutputs.map(v => Number(v).toFixed(5)).join(" · "));
@@ -80,7 +80,7 @@ function updatePadUI(result) {
     " · média " + result.inputStats.mean.toFixed(4) +
     " · " + result.inputStats.layout + " " + result.inputStats.range);
   setText("padOutputShape", "[" + result.outputShape.join(", ") + "]");
-  setText("padOutputKind", result.outputKind === "probabilities" ? "Probabilidades do modelo (sem softmax adicional)" : "Logits convertidos por softmax");
+  setText("padOutputKind", result.outputKind === "probabilities" ? "Probabilidades fornecidas pelo modelo (não calibradas)" : "Logits convertidos por softmax (não calibrado)");
   const preview = $("padPreview");
   const previewContext = preview?.getContext("2d");
   if (previewContext && result.previewCanvas) {
@@ -111,7 +111,7 @@ async function loop() {
         } catch (error) {
           padFailed = true; padAvailable = false;
           setText("padState","Falha na inferência");
-          setText("padVerdict","Inconclusivo — não liberar");
+          setText("padVerdict","Falha técnica — resultado inconclusivo");
           setMessage("O motor PAD apresentou erro. A análise foi interrompida.");
           console.error("MiniFASNet PAD:", error);
         } finally { padBusy = false; }
