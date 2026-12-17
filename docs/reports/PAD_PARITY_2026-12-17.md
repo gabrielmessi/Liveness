@@ -36,3 +36,10 @@
 ## Próxima etapa
 
 Usar o contrato agora confirmado em testes de imagem consentidos e comparar o recorte gerado pela caixa MediaPipe com uma caixa de detector de referência. Só depois calibrar limiares ou avaliar a fusão com MiniFASNetV1SE.
+
+
+## Adendo — correção do contrato de escala (17/12/2026)
+
+A conclusão anterior sobre a escala do V2 foi revogada. A implementação efetiva da Minivision em `src/data_io/functional.py` comenta a divisão por 255 e retorna `img.float()`. Portanto, o V2 deve receber BGR float32 [0,255]. A primeira execução de paridade usou fixtures [0,1] e não validou a escala de produção.
+
+A branch `fix/v2-input-range-0-255` corrige a configuração do V2, o pré-processador, os testes de contrato e as fixtures PyTorch/ONNX para [0,255] em ambos os modelos. A nova execução do CI é a validação numérica relevante para este contrato. Mesmo com paridade aprovada, ainda será necessário testar imagens reais consentidas para avaliar desempenho PAD.
