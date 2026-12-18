@@ -33,9 +33,9 @@ function hex(buffer) {
 
 async function loadVerifiedModel(ort, config, onStatus) {
   onStatus("Baixando " + config.id + "…");
-  const modelUrl = new URL(config.url, import.meta.url).href;
   let response;
   try {
+    const modelUrl = new URL(config.url, import.meta.url).href;
     response = await fetch(modelUrl, { mode: "cors", cache: "force-cache" });
   } catch (error) {
     throw new Error("Falha de rede/CORS ao baixar " + config.id + " em " + modelUrl + ". Detalhe do navegador: " + (error?.message || String(error)));
@@ -55,23 +55,12 @@ async function loadVerifiedModel(ort, config, onStatus) {
 
   let session;
   try {
-    // "all" pode criar picos elevados de memória durante a otimização do grafo.
-    // O modelo é pequeno, mas o pico temporário do otimizador WASM pode exceder
-    // o limite de memória de navegadores móveis. "basic" preserva a inferência
-    // ONNX e reduz esse pico; a execução permanece sequencial e em WASM.
     session = await ort.InferenceSession.create(modelBytes, {
       executionProviders: ["wasm"],
-      graphOptimizationLevel: "basic",
-      executionMode: "sequential",
-      enableMemPattern: false
+      graphOptimizationLevel: "all"
     });
-    modelBytes = null;
   } catch (error) {
-    const detail = error?.message || String(error);
-    const memoryFailure = error instanceof RangeError || /out of memory|memory access out of bounds|allocation failed/i.test(detail);
-    throw new Error(memoryFailure
-      ? "Memória insuficiente ao criar a sessão WASM de " + config.id + ". A inicialização foi interrompida sem liberar o PAD. Detalhe: " + detail
-      : "Falha ao criar a sessão WASM de " + config.id + ". Verifique o carregamento do runtime e a compatibilidade do modelo. Detalhe: " + detail);
+    throw new Error("O ONNX Runtime foi carregado, mas falhou ao criar a sessão WASM de " + config.id + ". Verifique o download dos arquivos .wasm e a compatibilidade do modelo. Detalhe: " + (error?.message || String(error)));
   }
   if (!session.inputNames?.length || !session.outputNames?.length) {
     session.release();
@@ -98,19 +87,9 @@ export class PadEngine {
     }
     onStatus("ONNX Runtime carregado; iniciando download dos modelos…");
     this.models = [];
-    try {
-      for (const config of PAD_MODELS) {
-        const model = await loadVerifiedModel(this.ort, config, onStatus);
-        this.models.push(model);
-      }
-    } catch (error) {
-      // Se o segundo modelo falhar, libera a sessão já aberta do primeiro.
-      // Nunca mantém um ensemble parcial disponível para classificação.
-      for (const model of this.models) {
-        try { model.session.release(); } catch {}
-      }
-      this.models = [];
-      throw error;
+    for (const config of PAD_MODELS) {
+      const model = await loadVerifiedModel(this.ort, config, onStatus);
+      this.models.push(model);
     }
     onStatus("Dois modelos MiniFASNet carregados e verificados");
     return {
