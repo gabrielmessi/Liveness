@@ -10,7 +10,7 @@ export const PAD_MODELS = [
     cropScale: 2.7,
     cropMode: "minivision",
     inputRange: "0-255",
-    url: "/models/minifasnet-v2.onnx",
+    url: "https://huggingface.co/garciafido/minifasnet-v2-anti-spoofing-onnx/resolve/d29c87568ca9b5662da803b10f217c4db20b142b/minifasnet_v2.onnx",
     sha256: "d7b3cd9ba8a7ceb13baa8c4720902e27ca3112eff52f926c08804af6b6eecc7b",
     bytes: 1744116
   },
